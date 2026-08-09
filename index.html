@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -48,15 +48,44 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
 #dialogBox.visible { display: flex; }
 #portraitWrap {
   width: 168px; height: 216px;
-  background: linear-gradient(180deg, #2a2a4e 0%, #1a1a2e 100%);
-  display: flex; justify-content: center; align-items: flex-end;
-  border-right: 2px solid #4a4a6a;
+  background: #1a1a2e;
+  display: flex; justify-content: center; align-items: center;
+  border-right: 3px solid #ffd93d;
   flex-shrink: 0;
   position: relative;
+  overflow: hidden;
+}
+#portraitWrap::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,0.25) 100%);
+  pointer-events: none; z-index: 2;
+}
+#portraitWrap::after {
+  content: ''; position: absolute;
+  left: 4px; top: 4px; right: 4px; bottom: 4px;
+  border: 1px solid rgba(255,217,61,0.4);
+  border-radius: 2px; pointer-events: none; z-index: 3;
+}
+#portraitWrap.type-xiaojie {
+  background: linear-gradient(180deg, #4a2a3a 0%, #2a1a2a 100%);
+  border-right-color: #ff88aa;
+}
+#portraitWrap.type-xushifu {
+  background: linear-gradient(180deg, #3a2a1a 0%, #2a1a0a 100%);
+  border-right-color: #ffcc88;
+}
+#portraitWrap.type-zengzong {
+  background: linear-gradient(180deg, #2a2a3a 0%, #1a1a28 100%);
+  border-right-color: #d4a93e;
+}
+#portraitWrap.type-receptionist {
+  background: linear-gradient(180deg, #2a3a4a 0%, #1a2830 100%);
+  border-right-color: #88ccff;
 }
 #portraitCanvas {
-  width: 168px; height: 216px;
+  width: 160px; height: 208px;
   image-rendering: pixelated; image-rendering: crisp-edges;
+  position: relative; z-index: 1;
 }
 .dialogContent {
   flex: 1;
@@ -201,6 +230,6 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
   </div>
 </div>
 
-<script src="game.js?v=2.1"></script>
+<script src="game.js?v=2.2"></script>
 </body>
 </html>
