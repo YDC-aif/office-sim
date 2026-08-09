@@ -1532,6 +1532,7 @@ GAME.bindInput = function() {
     const k = e.key.toLowerCase();
     GAME.keys[k] = true;
     if (e.key === 'Escape') {
+      const _ov = document.getElementById('tutorialOverlay'); if (_ov && _ov.classList.contains('visible')) { GAME.closeTutorial(); return; }
       if (GAME.inMiniGame) GAME.closeMiniGame();
       if (GAME.inDialog) GAME.closeDialog();
     }
@@ -1863,9 +1864,20 @@ GAME.render = function() {
   ctx.save();
   ctx.translate(-cx, -cy);
 
-  for (let y = 0; y < GAME.MAP_H; y++) {
-    for (let x = 0; x < GAME.MAP_W; x++) {
-      GAME.drawTile(ctx, x, y);
+  const bgImg = imgCache['bg_desk'];
+  if (bgImg && bgImg._ok) {
+    ctx.save();
+    ctx.globalAlpha = 1.0;
+    ctx.drawImage(bgImg, 0, 0, GAME.MAP_W * GAME.TILE, GAME.MAP_H * GAME.TILE);
+    ctx.restore();
+  }
+
+
+  if (!(imgCache['bg_desk'] && imgCache['bg_desk']._ok)) {
+    for (let y = 0; y < GAME.MAP_H; y++) {
+      for (let x = 0; x < GAME.MAP_W; x++) {
+        const tile = GAME.map[y][x]; GAME.drawTile(ctx, tile, x * GAME.TILE, y * GAME.TILE, GAME.tick);
+      }
     }
   }
 
