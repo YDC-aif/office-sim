@@ -2128,7 +2128,7 @@ GAME.nextDay = function() {
 // ==================== v4.0 GAME.start (新增) ====================
 GAME.start = function() {
   document.getElementById('startScreen').classList.remove('visible');
-  document.getElementById('topHUD').style.display = 'flex';
+  document.getElementById('topHUD').classList.add('visible');
   GAME.init();
   GAME.running = true;
   GAME.startMusic();

@@ -22,10 +22,11 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
 /* ===== 开始界面 ===== */
 #startScreen, #endScreen {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(0,0,0,0.94); display: flex; flex-direction: column;
+  background: rgba(0,0,0,0.94); display: none; flex-direction: column;
   justify-content: center; align-items: center; z-index: 100; text-align: center;
   padding: 20px;
 }
+#startScreen.visible, #endScreen.visible { display: flex; }
 #startScreen h1 {
   font-size: clamp(28px, 5vw, 48px); color: #ffd93d; text-shadow: 4px 4px 0 #6b3f00;
   margin-bottom: 8px; letter-spacing: 4px;
@@ -206,7 +207,13 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
 
 @media (hover: none) and (pointer: coarse) {
   #mobileControls { display: block; }
-  #topHUD { height: 40px; font-size: 11px; }
+  #topHUD {
+  position: absolute; top: 0; left: 0; width: 100%; height: 44px;
+  background: rgba(10,10,20,0.88); border-bottom: 2px solid #ffd93d;
+  display: none; align-items: center; padding: 0 10px; gap: 10px;
+  z-index: 40; font-size: 12px;
+}
+#topHUD.visible { display: flex; }
   #topHUD .hud-bar-wrap { max-width: 150px; }
 }
 
@@ -250,7 +257,7 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
   </div>
 
   <!-- 开始界面 -->
-  <div id="startScreen">
+  <div id="startScreen" class="visible">
     <h1>入职第一天</h1>
     <p class="subtitle">🎮 像素风上班族模拟器 v4.0</p>
     <p style="color:#ccc; margin-bottom:8px;">选择难度开始你的职场第一天</p>
