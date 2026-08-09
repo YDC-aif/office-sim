@@ -24,7 +24,7 @@ const PORTRAITS = {
   xiaoxu:        'assets/xiaoxu.png',
   xiaocang:      'assets/xiaocang.png',
   xiaopang:      'assets/xiaopang.png',
-  bg_desk:       'assets/bg_desk.png'
+  bg_desk:       'assets/bg_desk.jpg'
 };
 const imgCache = {};
 Object.entries(PORTRAITS).forEach(([key, src]) => {
@@ -644,20 +644,20 @@ GAME.drawPlayer = function(ctx, player) {
   const px = player.x - 12, py = player.y - 14 - bob;
 
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(px+4, py+28, 16, 3);
+  ctx.fillRect(px+4, py+29, 16, 3);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ctx.fillRect(px+6, py+30, 12, 2);
+  ctx.fillRect(px+6, py+31, 12, 2);
 
   const footOffset = step === 1 ? 1 : 0;
   ctx.fillStyle = c.se_shade;
-  ctx.fillRect(px+6-footOffset, py+26, 5, 3);
-  ctx.fillRect(px+13+footOffset, py+26, 5, 3);
+  ctx.fillRect(px+6-footOffset, py+27, 5, 3);
+  ctx.fillRect(px+13+footOffset, py+27, 5, 3);
   ctx.fillStyle = '#111';
-  ctx.fillRect(px+6-footOffset, py+25, 5, 1);
-  ctx.fillRect(px+13+footOffset, py+25, 5, 1);
+  ctx.fillRect(px+6-footOffset, py+26, 5, 1);
+  ctx.fillRect(px+13+footOffset, py+26, 5, 1);
   ctx.fillStyle = c.se;
-  ctx.fillRect(px+6, py+24, 5, 1);
-  ctx.fillRect(px+13, py+24, 5, 1);
+  ctx.fillRect(px+6, py+25, 5, 1);
+  ctx.fillRect(px+13, py+25, 5, 1);
 
   ctx.fillStyle = c.sp;
   ctx.fillRect(px+6, py+18, 5, 7);
@@ -670,23 +670,55 @@ GAME.drawPlayer = function(ctx, player) {
   ctx.fillRect(px+7, py+18, 1, 6);
   ctx.fillRect(px+14, py+18, 1, 6);
 
-  ctx.fillStyle = '#3a3a50'; ctx.fillRect(px+6, py+16, 12, 2);
-  ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+16, 2, 2);
-  ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+17, 1, 1);
+  ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+17, 2, 2);
+  ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+18, 1, 1);
 
-  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+5, py+6, 1, 11);
-  ctx.fillStyle = c.sh; ctx.fillRect(px+6, py+7, 12, 9);
-  ctx.fillStyle = c.sh_collar; ctx.fillRect(px+9, py+6, 6, 2);
-  ctx.fillStyle = '#fff'; ctx.fillRect(px+11, py+7, 2, 1);
+  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+5, py+10, 1, 8);
+  ctx.fillStyle = c.sh;
+  ctx.fillRect(px+6, py+11, 12, 7);
+  ctx.fillStyle = c.sh_collar; ctx.fillRect(px+9, py+10, 6, 2);
 
-  ctx.fillStyle = c.sh; ctx.fillRect(px+3, py+8, 3, 7);
-  ctx.fillRect(px+18, py+8, 3, 7);
-  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+3, py+14, 3, 1);
-  ctx.fillRect(px+18, py+14, 3, 1);
-  ctx.fillStyle = c.sk; ctx.fillRect(px+3, py+15, 3, 3);
-  ctx.fillRect(px+18, py+15, 3, 3);
-  ctx.fillStyle = c.sk_shade; ctx.fillRect(px+3, py+17, 3, 1);
+  ctx.fillStyle = c.sh; ctx.fillRect(px+3, py+12, 3, 6);
+  ctx.fillRect(px+18, py+12, 3, 6);
+  ctx.fillStyle = c.sh_dark;
+  ctx.fillRect(px+3, py+17, 3, 1);
   ctx.fillRect(px+18, py+17, 3, 1);
+  ctx.fillStyle = c.sk; ctx.fillRect(px+3, py+18, 3, 3);
+  ctx.fillRect(px+18, py+18, 3, 3);
+  ctx.fillStyle = c.sk_shade;
+  ctx.fillRect(px+3, py+20, 3, 1);
+  ctx.fillRect(px+18, py+20, 3, 1);
+
+  ctx.fillStyle = c.sk;
+  ctx.fillRect(px+6, py+5, 12, 7);
+  ctx.fillRect(px+5, py+6, 1, 5);
+  ctx.fillRect(px+18, py+6, 1, 5);
+  ctx.fillStyle = c.sk_shade;
+  ctx.fillRect(px+6, py+11, 12, 1);
+  ctx.fillRect(px+5, py+10, 1, 1);
+  ctx.fillRect(px+18, py+10, 1, 1);
+
+  ctx.fillStyle = c.hr_dark;
+  ctx.fillRect(px+5, py+2, 14, 4);
+  ctx.fillRect(px+5, py+5, 2, 2);
+  ctx.fillRect(px+17, py+5, 2, 2);
+  ctx.fillRect(px+4, py+4, 1, 3);
+  ctx.fillRect(px+19, py+4, 1, 3);
+  ctx.fillStyle = c.hr;
+  ctx.fillRect(px+6, py+3, 12, 2);
+  ctx.fillStyle = c.hr_light;
+  ctx.fillRect(px+7, py+2, 4, 1);
+  ctx.fillRect(px+13, py+2, 3, 1);
+
+  ctx.fillStyle = '#2a1a0a';
+  ctx.fillRect(px+9, py+8, 2, 2);
+  ctx.fillRect(px+13, py+8, 2, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(px+9, py+8, 1, 1);
+  ctx.fillRect(px+13, py+8, 1, 1);
+
+  ctx.fillStyle = '#d88888';
+  ctx.fillRect(px+11, py+10, 2, 1);
 };
 
 GAME.drawNPC = function(ctx, npc) {
@@ -1868,7 +1900,7 @@ GAME.render = function() {
   if (bgImg && bgImg._ok) {
     ctx.save();
     ctx.globalAlpha = 1.0;
-    ctx.drawImage(bgImg, 0, 0, GAME.MAP_W * GAME.TILE, GAME.MAP_H * GAME.TILE);
+    (function(){const cW=GAME.MAP_W*GAME.TILE;const cH=GAME.MAP_H*GAME.TILE;const iR=bgImg.width/bgImg.height;const cR=cW/cH;let sx,sy,sw,sh;if(iR>cR){sh=bgImg.height;sw=bgImg.height*cR;sx=(bgImg.width-sw)/2;sy=0;}else{sw=bgImg.width;sh=bgImg.width/cR;sx=0;sy=(bgImg.height-sh)/2;}ctx.drawImage(bgImg,sx,sy,sw,sh,0,0,cW,cH);})()
     ctx.restore();
   }
 
@@ -2298,13 +2330,11 @@ GAME.showTutorial = function() {
   GAME.running = false;
 };
 
-// 确保 closeTutorial 恢复 running
-const _origCloseTutorial = GAME.closeTutorial;
 GAME.closeTutorial = function() {
   const ov = document.getElementById('tutorialOverlay');
   if (ov) ov.classList.remove('visible');
   GAME.tutorialShown = true;
-  if (!GAME.running) GAME.running = true;
+  if (!GAME.running) { GAME.running = true; GAME.gameLoop(); }
   GAME.pushToast('💼 欢迎入职! 加油!', 'success');
 };
 
