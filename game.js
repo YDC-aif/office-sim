@@ -1,5 +1,5 @@
 // ============================================================
-//  入职第一天 - 像素风办公模拟器 v3.0
+//  入职第一天 - 像素风办公模拟器 v3.1
 // ============================================================
 
 window.addEventListener('error', function(e) {
@@ -107,7 +107,12 @@ const GAME = {
 
   taskList: [],
   taskCompletedIds: new Set(),
-  taskIdCounter: 0
+  taskIdCounter: 0,
+
+  // ===== 好感度系统 =====
+  affection: {},
+  affectionMax: 100,
+  affectionEventFired: {}
 };
 
 // ==================== 地图生成 ====================
@@ -1126,6 +1131,16 @@ GAME.init = function() {
   GAME.generateInitialTasks();
   GAME.setupAudio();
   GAME.bindInput();
+
+  // 初始化好感度
+  GAME.affection = {
+    xiaojie: 10,
+    receptionist: 20,
+    zengzong: 15,
+    xushifu: 15,
+    coworker: 10
+  };
+  GAME.affectionEventFired = {};
 };
 
 GAME.spawnNPCs = function() {
@@ -1362,6 +1377,60 @@ GAME.markTaskType = function(type) {
   if (task) task.done = true;
 };
 
+
+// ==================== 好感度系统 ====================
+GAME.addAffection = function(npcType, delta) {
+  if (!GAME.affection[npcType]) GAME.affection[npcType] = 0;
+  GAME.affection[npcType] = Math.max(0, Math.min(GAME.affectionMax, GAME.affection[npcType] + delta));
+  const nameMap = { xiaojie:'钱知', receptionist:'小美', zengzong:'赵总', xushifu:'许师傅', coworker:'同事' };
+  const n = nameMap[npcType] || npcType;
+  if (delta > 0) {
+    GAME.pushToast('💖 ' + n + '好感+' + delta, 'success');
+  } else {
+    GAME.pushToast('💔 ' + n + '好感' + delta, 'fail');
+  }
+  GAME.checkAffectionTrigger(npcType);
+};
+
+GAME.checkAffectionTrigger = function(npcType) {
+  const v = GAME.affection[npcType] || 0;
+  const key = npcType + '_' + v;
+  if (GAME.affectionEventFired[key]) return;
+
+  // 钱知彩蛋: 好感>=70 解锁一起下班
+  if (npcType === 'xiaojie' && v >= 70 && !GAME.affectionEventFired['xiaojie_70']) {
+    GAME.affectionEventFired['xiaojie_70'] = true;
+    setTimeout(() => {
+      GAME.pushToast('🌟 隐藏剧情解锁: 钱知偷偷塞给你一颗糖！', 'success');
+      GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 15);
+      GAME.playSFX('success');
+    }, 800);
+  }
+  // 钱知彩蛋: 好感>=90 解锁一起吃午饭
+  if (npcType === 'xiaojie' && v >= 90 && !GAME.affectionEventFired['xiaojie_90']) {
+    GAME.affectionEventFired['xiaojie_90'] = true;
+    GAME.pushToast('🎉 好感度MAX! 钱知邀请你周末一起逛街~', 'success');
+  }
+  // 小美彩蛋: 好感>=60 帮你打卡
+  if (npcType === 'receptionist' && v >= 60 && !GAME.affectionEventFired['receptionist_60']) {
+    GAME.affectionEventFired['receptionist_60'] = true;
+    GAME.pushToast('🌟 小美: 以后打卡包在我身上啦！', 'success');
+    GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 20);
+  }
+  // 赵总彩蛋: 好感>=70 给你涨薪
+  if (npcType === 'zengzong' && v >= 70 && !GAME.affectionEventFired['zengzong_70']) {
+    GAME.affectionEventFired['zengzong_70'] = true;
+    GAME.pushToast('💰 赵总: 这个月给你加绩效！', 'success');
+    GAME.player.tasksDone += 2;
+  }
+  // 许师傅彩蛋: 好感>=80 收你为徒
+  if (npcType === 'xushifu' && v >= 80 && !GAME.affectionEventFired['xushifu_80']) {
+    GAME.affectionEventFired['xushifu_80'] = true;
+    GAME.pushToast('🌟 许师傅: 以后你就是我徒弟了！', 'success');
+    GAME.player.hp = GAME.player.maxHp;
+  }
+};
+
 // ==================== 对话系统 ====================
 GAME.startDialog = function(npc) {
   GAME.inDialog = true; GAME.dialogNPC = npc;
@@ -1382,6 +1451,13 @@ GAME.startDialog = function(npc) {
       if (t === 'xiaojie') GAME.markTaskType('xiaojie');
       if (t === 'xushifu') GAME.markTaskType('xushifu');
       GAME.pushToast('你: ' + c, 'warning');
+
+      // ===== 好感度增减 =====
+      // 0=最友好, last=最中立/冒犯
+      const totalChoices = dialogs.choices.length;
+      const affDelta = i === 0 ? 6 : (i === 1 ? 3 : (i === totalChoices - 1 ? -2 : 1));
+      GAME.addAffection(t, affDelta);
+
       if (t === 'zengzong' && i === 0 && GAME.player.hp < 50) {
         GAME.player.hp -= 15; GAME.playSFX('hurt');
         GAME.pushToast('赵总: 身体不行就别来了！(-15 HP)', 'fail');
@@ -1468,6 +1544,8 @@ GAME.DIALOG_POOLS = {
       { text:'又见面啦~今天进展顺利吗？', choices:['挺好的！谢谢钱知！','不太顺利...能请教一下吗？','还行吧~'] },
       { text:'钱知跟你说哦，许师傅最近在忙大项目，别打扰她太多~', choices:['好的我知道了！','谢谢钱知提醒！','许师傅好厉害啊...'] },
       { text:'中午一起吃饭吧？我带你去吃公司附近那家新开的！', choices:['好啊好啊！','太棒了！','我今天带饭了...下次一定！'] },
+      { text:'你知道吗...其实我平时不怎么跟新人这么聊得来的~', choices:['哈哈我也觉得跟钱知特别投缘！','真的吗！好开心！','钱知好温柔~'] },
+      { text:'下班后...要不要一起走走？就走走而已啦！', choices:['好啊！','我乐意至极~','嘿嘿好呀'] },
       { text:'加油哦新人！有钱知罩着你呢~😉', choices:['呜呜呜好感动！','谢谢钱知！','我不会让你失望的！'] },
       { text:'对了，周末有空吗？大家约了一起唱歌~', choices:['我有空！','听起来好棒！','我...可能有事...'] },
       { text:'你看你看！赵总今天穿了新西装！', choices:['哈哈真的！','赵总好正式啊','嘘...小声点别被听到！'] }
@@ -2055,6 +2133,31 @@ GAME.drawHUD = function() {
 
   // 任务面板 (左侧)
   GAME.drawTaskPanel();
+
+  // 好感度面板 (右上时间条下方)
+  const affX = GAME.VIEW_W - 180;
+  const affY = 40;
+  const topChars = [
+    { key: 'xiaojie', name: '钱知', emoji: '🌸', color: '#ff88aa' },
+    { key: 'receptionist', name: '小美', emoji: '💁', color: '#88ccff' },
+    { key: 'zengzong', name: '赵总', emoji: '👑', color: '#d4a93e' },
+    { key: 'xushifu', name: '许师', emoji: '📋', color: '#ffcc88' }
+  ];
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(affX, affY, 172, 52);
+  ctx.strokeStyle = '#666'; ctx.lineWidth = 1;
+  ctx.strokeRect(affX, affY, 172, 52);
+  ctx.fillStyle = '#ffd93d'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('💖 好感度', affX + 4, affY + 2);
+  topChars.forEach((c, idx) => {
+    const v = GAME.affection[c.key] || 0;
+    const cx = affX + 4 + idx * 42;
+    const cy = affY + 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(cx, cy + 10, 38, 8);
+    ctx.fillStyle = c.color; ctx.fillRect(cx, cy + 10, Math.floor(38 * v / 100), 8);
+    ctx.fillStyle = '#fff'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(c.emoji + Math.floor(v), cx + 19, cy + 24);
+  });
 
   // 操作提示
   ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.75)';
