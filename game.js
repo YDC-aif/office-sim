@@ -1,11 +1,15 @@
 // ============================================================
-//  入职第一天 - 像素风办公模拟器 v2.0
-//  修复: 穿模/任务指引/角色精细化/肖姐NPC
+//  入职第一天 - 像素风办公模拟器 v2.1
 // ============================================================
 
+window.addEventListener('error', function(e) {
+  console.error('[Game Error]', e.message, e.filename, e.lineno);
+});
+
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-ctx.imageSmoothingEnabled = false;
+if (!canvas) { console.error('Canvas #game not found!'); }
+const ctx = canvas ? canvas.getContext('2d') : null;
+if (ctx) ctx.imageSmoothingEnabled = false;
 
 const GAME = {
   TILE: 16,
@@ -2623,3 +2627,5 @@ GAME.start = function() {
 };
 
 window.game = GAME;
+window.GAME = GAME;
+console.log('[Game] Loaded successfully. Start button ready.');
