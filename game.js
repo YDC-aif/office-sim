@@ -2020,7 +2020,7 @@ GAME.triggerGameOver = function(reason) {
   if (GAME._endingShown) return;
   GAME._endingShown = true;
   GAME.running = false;
-  stopMusic();
+  GAME.stopMusic();
 
   const ed = document.getElementById('endScreen');
   const ec = document.getElementById('endContent');
@@ -2346,3 +2346,4 @@ GAME.nextDay = function() {
 window.game = GAME;
 window.GAME = GAME;
 console.log('[Game v4.0] Loaded successfully');
+
