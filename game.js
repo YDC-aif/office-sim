@@ -782,7 +782,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
   const px = npc.x - 12, py = npc.y - 18 - bob;
   const type = npc.type || 'coworker';
 
-  // 王总身高稍高
+  // 赵总身高稍高
   const hOffset = type === 'zengzong' ? -2 : (type === 'xushifu' ? 1 : 0);
   if (hOffset !== 0) { /* 预留，暂时不加 */ }
 
@@ -810,7 +810,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
   ctx.fillStyle = shoeColorTop;
   ctx.fillRect(px+6, py+28, 5, 1); ctx.fillRect(px+13, py+28, 5, 1);
 
-  // 裤子 (王总和许师傅用西裤颜色)
+  // 裤子 (赵总和许师傅用西裤颜色)
   let pantColor = '#5a5a6a', pantHighlight = '#7a7a8a';
   if (type === 'zengzong') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
   else if (type === 'xushifu') { pantColor = '#4a3a2a'; pantHighlight = '#6a5a4a'; }
@@ -840,7 +840,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
 
   // === 西装/马甲/领口 ===
   if (type === 'zengzong') {
-    // 王总: 黑色西装+白色衬衫+深红领带
+    // 赵总: 黑色西装+白色衬衫+深红领带
     ctx.fillStyle = '#1a1a2a'; ctx.fillRect(px+4, py+11, 2, 10);
     ctx.fillRect(px+18, py+11, 2, 10);
     ctx.fillStyle = '#0a0a14'; ctx.fillRect(px+5, py+11, 1, 10);
@@ -913,7 +913,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
 
   // === 头发 (按角色类型差异化) ===
   if (type === 'zengzong') {
-    // 王总: 白发背头 - 往后梳，两侧白发明显
+    // 赵总: 白发背头 - 往后梳，两侧白发明显
     ctx.fillStyle = '#bbbbbb';
     ctx.fillRect(px+6, py+3, 12, 2);
     ctx.fillRect(px+5, py+4, 1, 5); ctx.fillRect(px+18, py+4, 1, 5);
@@ -997,7 +997,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillRect(px+9, py+6, 2, 1); ctx.fillRect(px+13, py+6, 2, 1);
     ctx.fillRect(px+9, py+5, 1, 1); ctx.fillRect(px+14, py+5, 1, 1);
   } else if (type === 'zengzong') {
-    // 王总: 英气浓眉 - 成熟感
+    // 赵总: 英气浓眉 - 成熟感
     ctx.fillStyle = '#4a2a1a';
     ctx.fillRect(px+9, py+6, 3, 1); ctx.fillRect(px+13, py+6, 3, 1);
   } else {
@@ -1013,7 +1013,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
   ctx.fillRect(px+9, py+7, 2, 2); ctx.fillRect(px+13, py+7, 2, 2);
   ctx.fillStyle = '#fff'; ctx.fillRect(px+9, py+7, 1, 1); ctx.fillRect(px+13, py+7, 1, 1);
   ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(px+10, py+8, 1, 1); ctx.fillRect(px+14, py+8, 1, 1);
-  // 王总加眼袋
+  // 赵总加眼袋
   if (type === 'zengzong') {
     ctx.fillStyle = 'rgba(0,0,0,0.15)';
     ctx.fillRect(px+9, py+9, 2, 1); ctx.fillRect(px+13, py+9, 2, 1);
@@ -1051,14 +1051,14 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
     ctx.fillRect(px+9, py+7, 1, 1); ctx.fillRect(px+14, py+7, 1, 1);
     if (npc.glassesStyle === 'gold') {
-      // 王总金色反光更强
+      // 赵总金色反光更强
       ctx.fillStyle = 'rgba(255,220,150,0.7)';
       ctx.fillRect(px+9, py+8, 1, 1); ctx.fillRect(px+14, py+8, 1, 1);
     }
   }
 
   // === 腮红 + 嘴 ===
-  // 腮红 (千师傅更明显，王总和许师傅不明显)
+  // 腮红 (千师傅更明显，赵总和许师傅不明显)
   ctx.fillStyle = '#e88a8a';
   if (type === 'xiaojie' && tick % 120 < 60) {
     ctx.fillRect(px+8, py+10, 2, 1); ctx.fillRect(px+14, py+10, 2, 1);
@@ -1082,7 +1082,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillStyle = '#6a2a0a';
     ctx.fillRect(px+11, py+12, 2, 1);
   } else if (type === 'zengzong') {
-    // 王总: 威严紧抿的嘴
+    // 赵总: 威严紧抿的嘴
     ctx.fillStyle = '#7a4a2a';
     ctx.fillRect(px+10, py+11, 4, 1);
     ctx.fillStyle = '#5a2a0a';
@@ -1091,7 +1091,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillStyle = '#c88a5a'; ctx.fillRect(px+11, py+11, 2, 1);
   }
 
-  // === 王总: 烟斗 ===
+  // === 赵总: 烟斗 ===
   if (npc.hasPipe) {
     ctx.fillStyle = '#3a2a1a'; ctx.fillRect(px+15, py+11, 4, 1);
     ctx.fillRect(px+18, py+10, 2, 2);
@@ -1161,8 +1161,8 @@ GAME.spawnNPCs = function() {
     { x:6*GAME.TILE+8, y:5*GAME.TILE+8, facing:'up', frame:0, name:'前台小美', role:'receptionist', type:'receptionist',
       color:c.n1, colorDark:c.n1_dark, colorLight:c.n1_light, hairColor:'#4a2a1a', hairHighlight:'#6a4a3a',
       eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', tx:6*GAME.TILE+8, ty:5*GAME.TILE+8, mt:0 },
-    // 王总 - CEO, 白发背头, 名牌西装, 金丝眼镜, 烟斗
-    { x:(GAME.MAP_W-9)*GAME.TILE+8, y:6*GAME.TILE+8, facing:'down', frame:0, name:'王总', role:'ceo', type:'zengzong',
+    // 赵总 - CEO, 白发背头, 名牌西装, 金丝眼镜, 烟斗
+    { x:(GAME.MAP_W-9)*GAME.TILE+8, y:6*GAME.TILE+8, facing:'down', frame:0, name:'赵总', role:'ceo', type:'zengzong',
       color:'#2a2a3a', colorDark:'#1a1a28', colorLight:'#4a4a5a', hairColor:'#dddddd', hairHighlight:'#ffffff',
       eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'gold', faceStyle:'long', hasPipe:true,
       tx:(GAME.MAP_W-8)*GAME.TILE+8, ty:10*GAME.TILE+8, mt:0 },
@@ -1409,12 +1409,23 @@ GAME.startDialog = function(npc) {
       GAME.pushToast('你: ' + c, 'warning');
       if (t === 'zengzong' && i === 0 && GAME.player.hp < 50) {
         GAME.player.hp -= 15; GAME.playSFX('hurt');
-        GAME.pushToast('王总: 身体不行就别来了！(-15 HP)', 'fail');
+        GAME.pushToast('赵总: 身体不行就别来了！(-15 HP)', 'fail');
       }
       GAME.closeDialog();
     };
     choicesDiv.appendChild(btn);
   });
+
+  // 角色立绘框主题色
+  const portraitWrap = document.getElementById('portraitWrap');
+  portraitWrap.className = '';
+  const npcType = GAME.getNPCType(npc);
+  portraitWrap.classList.add('type-' + npcType);
+
+  // speaker 也加角色色
+  const speaker = document.getElementById('dSpeaker');
+  const typeColors = { xiaojie: '#ff88aa', xushifu: '#ffcc88', zengzong: '#d4a93e', receptionist: '#88ccff' };
+  speaker.style.color = typeColors[npcType] || '#ffd93d';
 
   // 绘制对话立绘
   GAME.drawDialogPortrait(npc);
@@ -1449,14 +1460,63 @@ GAME.drawDialogPortrait = function(npc) {
     }
   }
 
-  // ============ 背景 ============
-  px(0, 0, 28, 36, '#1a1a2e');
-  let bgTop = '#3a3a5a';
-  if (type === 'xiaojie') bgTop = '#4a2a3a';
-  else if (type === 'xushifu') bgTop = '#2a1a0a';
-  else if (type === 'zengzong') bgTop = '#2a2a1a';
-  px(0, 0, 28, 4, bgTop);
-  px(0, 3, 28, 1, '#0a0a14');
+  // ============ 角色立绘框背景 ============
+  let bgDark, bgMid, bgAccent;
+  if (type === 'xiaojie') {
+    bgDark = '#2a1a28'; bgMid = '#4a2a3a'; bgAccent = '#ff88aa';
+  } else if (type === 'xushifu') {
+    bgDark = '#2a1a10'; bgMid = '#3a2a1a'; bgAccent = '#ffcc88';
+  } else if (type === 'zengzong') {
+    bgDark = '#1a1a28'; bgMid = '#2a2a3a'; bgAccent = '#d4a93e';
+  } else if (type === 'receptionist') {
+    bgDark = '#1a2830'; bgMid = '#2a3a4a'; bgAccent = '#88ccff';
+  } else {
+    bgDark = '#1a1a2e'; bgMid = '#3a3a5a'; bgAccent = '#ffd93d';
+  }
+
+  // 渐变背景
+  px(0, 0, 28, 36, bgDark);
+  px(0, 0, 28, 12, bgMid);
+  px(0, 10, 28, 2, bgDark);
+
+  // 立绘框主题色顶部光条
+  pctx.globalAlpha = 0.5;
+  px(0, 0, 28, 1, bgAccent);
+  px(0, 35, 28, 1, bgAccent);
+  pctx.globalAlpha = 1;
+
+  // 装饰亮点 (角色主题)
+  if (type === 'xiaojie') {
+    // 千师傅: 粉色星光 + 爱心点
+    pctx.globalAlpha = 0.6;
+    px(3, 5, 1, 1, '#ffc8dd'); px(25, 8, 1, 1, '#ffc8dd');
+    px(5, 12, 1, 1, '#ff88aa'); px(23, 14, 1, 1, '#ff88aa');
+    px(2, 22, 1, 1, '#ffc8dd'); px(26, 24, 1, 1, '#ffc8dd');
+    // 小爱心
+    pctx.globalAlpha = 0.5;
+    px(24, 5, 2, 1, '#ff88aa'); px(23, 6, 4, 1, '#ff88aa');
+    pctx.globalAlpha = 1;
+  } else if (type === 'zengzong') {
+    // 赵总: 金色装饰点
+    pctx.globalAlpha = 0.5;
+    px(2, 4, 1, 1, '#ffd93d'); px(26, 6, 1, 1, '#ffd93d');
+    px(4, 10, 1, 1, '#d4a93e'); px(24, 12, 1, 1, '#d4a93e');
+    px(3, 26, 1, 1, '#ffd93d'); px(25, 28, 1, 1, '#ffd93d');
+    pctx.globalAlpha = 1;
+  } else if (type === 'receptionist') {
+    // 小美: 蓝色亮点
+    pctx.globalAlpha = 0.5;
+    px(3, 6, 1, 1, '#aaddff'); px(25, 5, 1, 1, '#aaddff');
+    px(5, 20, 1, 1, '#88ccff'); px(23, 22, 1, 1, '#88ccff');
+    pctx.globalAlpha = 1;
+  }
+
+  // 角色光晕效果 (立绘感)
+  pctx.globalAlpha = 0.08;
+  for (let r = 12; r >= 4; r--) {
+    pxc(14, 18, r, bgAccent);
+  }
+  pctx.globalAlpha = 1;
 
   // ============ 公共: 底部阴影 ============
   function drawShadow() {
@@ -1788,7 +1848,7 @@ GAME.drawDialogPortrait = function(npc) {
 
   } else if (type === 'zengzong') {
 
-    // ===== 王总: 头部 =====
+    // ===== 赵总: 头部 =====
     // 头部轮廓
     px(7, 5, 14, 13, skin);
     px(8, 4, 12, 1, skin);
@@ -2003,11 +2063,11 @@ GAME.DIALOG_POOLS = {
       { text:'哈哈你好呀新人！我是千师傅，以后有什么不懂的随时问我~', choices:['谢谢千师傅！请多关照！','好的千师傅！那个...工位在哪呀？','千师傅好漂亮！我会努力工作的！'] },
       { text:'今天是第一天上班吧？紧张吗？来喝口水先~', choices:['谢谢千师傅！确实有点紧张','好的好的！谢谢！','不紧张！我准备好了！'] },
       { text:'来来来，我教你怎么用这套系统，超简单的！', choices:['好呀好呀！麻烦千师傅了！','太棒了！谢谢！','我先自己试试~'] },
-      { text:'王总那人吧...表面威严其实人还不错，别怕他。许师傅是资深前辈，也可以多问问她', choices:['好的我知道了！','千师傅能跟我说说公司情况吗？','我会注意的！'] }
+      { text:'赵总那人吧...表面威严其实人还不错，别怕他。许师傅是资深前辈，也可以多问问她', choices:['好的我知道了！','千师傅能跟我说说公司情况吗？','我会注意的！'] }
     ],
     mid: [
       { text:'你学得挺快的嘛！不错不错~继续保持！', choices:['谢谢千师傅鼓励！','我会更努力的！','都是千师傅教得好！'] },
-      { text:'千师傅偷偷告诉你哦，王总今天心情不太好，小心点~', choices:['好的谢谢提醒！','千师傅真好！','我会注意的！'] },
+      { text:'千师傅偷偷告诉你哦，赵总今天心情不太好，小心点~', choices:['好的谢谢提醒！','千师傅真好！','我会注意的！'] },
       { text:'刚才看你操作电脑，手法还挺麻利的嘛。', choices:['哈哈谢谢！我在努力练！','还要多向您学习！','好开心被千师傅夸~'] },
       { text:'对了，茶水间的咖啡不错，推荐你尝尝~', choices:['好的谢谢千师傅！','还有什么推荐吗？','我刚才喝过了，确实好喝！'] },
       { text:'来来来！我给你看看公司团建的老照片，超搞笑的！', choices:['真的吗真的吗！','太棒了！','下次团建我也去！'] },
@@ -2019,7 +2079,7 @@ GAME.DIALOG_POOLS = {
       { text:'中午一起吃饭吧？我带你去吃公司附近那家新开的！', choices:['好啊好啊！','太棒了！','我今天带饭了...下次一定！'] },
       { text:'加油哦新人！有千师傅罩着你呢~😉', choices:['呜呜呜好感动！','谢谢千师傅！','我不会让你失望的！'] },
       { text:'对了，周末有空吗？大家约了一起唱歌~', choices:['我有空！','听起来好棒！','我...可能有事...'] },
-      { text:'你看你看！王总今天穿了新西装！', choices:['哈哈真的！','王总好正式啊','嘘...小声点别被听到！'] }
+      { text:'你看你看！赵总今天穿了新西装！', choices:['哈哈真的！','赵总好正式啊','嘘...小声点别被听到！'] }
     ]
   },
   xushifu: {
@@ -2033,32 +2093,32 @@ GAME.DIALOG_POOLS = {
       { text:'这个项目涉及客户隐私，处理数据的时候一定要加密。', choices:['好的许师傅！我记住了！','明白了！','我会特别小心的！'] },
       { text:'千师傅那丫头...表面上大大咧咧的，其实心挺细的。你多跟她学学。', choices:['好的我知道了！','两位师傅都好厉害！','谢谢许师傅分享~'] },
       { text:'我当年像你这么大的时候...算了，时代不一样了。总之别摸鱼。', choices:['好的！我会努力的！','谢谢许师傅的故事！','我记住了...'] },
-      { text:'加班？自己看着办。但明天早上不能迟到，王总眼睛很尖。', choices:['好的！谢谢提醒！','我不会迟到的！','我记住了'] }
+      { text:'加班？自己看着办。但明天早上不能迟到，赵总眼睛很尖。', choices:['好的！谢谢提醒！','我不会迟到的！','我记住了'] }
     ],
     late: [
       { text:'哦是你啊。那个文件我看过了，改得不错。', choices:['谢谢许师傅！','我会继续改进的！','太好了！'] },
       { text:'紧急的事情可以找我，虽然我很忙...但不会不管你。', choices:['谢谢许师傅！您真好！','好的！我知道了','麻烦您了'] },
       { text:'我看你最近加班挺多的，注意身体，别把自己熬坏了。', choices:['谢谢许师傅关心！','我会注意的！','您也是！','好感动...'] },
-      { text:'王总最近压力大，他发火不是针对你。别往心里去。', choices:['好的...我知道了','谢谢许师傅安慰！','我没事的！'] },
+      { text:'赵总最近压力大，他发火不是针对你。别往心里去。', choices:['好的...我知道了','谢谢许师傅安慰！','我没事的！'] },
       { text:'这个新的工作流你试试，效率能提一倍。', choices:['哇！真的吗！','谢谢许师傅！我马上试！','学会了！太感谢了！'] },
       { text:'...你刚才在跟千师傅聊什么呢？笑得那么开心。', choices:['没...没什么！','聊工作呢！','千师傅给我讲笑话~'] }
     ]
   },
   zengzong: {
     intro: [
-      { text:'你是新来的那个...千师傅带的？好好干，这个行业不养闲人。', choices:['是！我一定努力！','好的王总！','明白！'] },
-      { text:'今天的任务清单看了吗？千师傅、许师傅都是我招进来的，你能找到这两位帮忙，就不会错。', choices:['好的王总！我知道了','明白！谢谢王总','我会注意的！'] }
+      { text:'你是新来的那个...千师傅带的？好好干，这个行业不养闲人。', choices:['是！我一定努力！','好的赵总！','明白！'] },
+      { text:'今天的任务清单看了吗？千师傅、许师傅都是我招进来的，你能找到这两位帮忙，就不会错。', choices:['好的赵总！我知道了','明白！谢谢赵总','我会注意的！'] }
     ],
     mid: [
-      { text:'进度怎么样了？报告明天早上放我桌上。', choices:['好的王总！我会准时交！','明白！','我会加班赶完的！'] },
-      { text:'效率和质量，二者缺一不可。如果觉得压力大，也可以跟许师傅多聊聊，她经验丰富。', choices:['好的谢谢王总','我会加油的！','您也辛苦了...'] },
-      { text:'我刚看了你上周的报告，整体还行，但数据来源标注不够清晰。下次注意。', choices:['好的王总！我下次改！','谢谢王总指点！','我会改进的...'] }
+      { text:'进度怎么样了？报告明天早上放我桌上。', choices:['好的赵总！我会准时交！','明白！','我会加班赶完的！'] },
+      { text:'效率和质量，二者缺一不可。如果觉得压力大，也可以跟许师傅多聊聊，她经验丰富。', choices:['好的谢谢赵总','我会加油的！','您也辛苦了...'] },
+      { text:'我刚看了你上周的报告，整体还行，但数据来源标注不够清晰。下次注意。', choices:['好的赵总！我下次改！','谢谢赵总指点！','我会改进的...'] }
     ],
     late: [
-      { text:'下班前记得打卡，也别加班太晚。身体是革命的本钱。', choices:['好的谢谢王总关心！','我会注意的！','知道了！'] },
-      { text:'小王啊...呃，不对，新人啊。明天有个客户会议，你也来旁听一下。', choices:['好的王总！谢谢机会！','明白！我会好好准备！','紧张...但我会加油的！'] },
-      { text:'最近表现不错，继续保持。年底考核我会记你一功。', choices:['谢谢王总！我会更努力的！','好开心！','不会让您失望的！'] },
-      { text:'千师傅说你学得很快。好，年轻人就该有这股劲头。', choices:['谢谢王总认可！','都是千师傅教得好！','我会继续加油的！'] }
+      { text:'下班前记得打卡，也别加班太晚。身体是革命的本钱。', choices:['好的谢谢赵总关心！','我会注意的！','知道了！'] },
+      { text:'小王啊...呃，不对，新人啊。明天有个客户会议，你也来旁听一下。', choices:['好的赵总！谢谢机会！','明白！我会好好准备！','紧张...但我会加油的！'] },
+      { text:'最近表现不错，继续保持。年底考核我会记你一功。', choices:['谢谢赵总！我会更努力的！','好开心！','不会让您失望的！'] },
+      { text:'千师傅说你学得很快。好，年轻人就该有这股劲头。', choices:['谢谢赵总认可！','都是千师傅教得好！','我会继续加油的！'] }
     ]
   },
   receptionist: {
@@ -2068,12 +2128,12 @@ GAME.DIALOG_POOLS = {
     ],
     mid: [
       { text:'打印文件好了哦~在我台面上！', choices:['好的谢谢小美！','速度好快！','辛苦啦！'] },
-      { text:'小美偷偷告诉你，王总今天心情不好，小心点~', choices:['好的谢谢提醒！','小美真好！','我会注意的！'] },
+      { text:'小美偷偷告诉你，赵总今天心情不好，小心点~', choices:['好的谢谢提醒！','小美真好！','我会注意的！'] },
       { text:'快递到了哦~是你的吗？', choices:['让我看看！','可能是我网购的！','谢谢小美！'] }
     ],
     late: [
       { text:'下班啦下班啦！记得打卡！', choices:['好的！谢谢小美！','你也是！','打卡机在哪来着...'] },
-      { text:'听说你今天被王总夸了？厉害厉害！', choices:['哈哈还好啦~','小美消息好灵通！','运气好而已！'] },
+      { text:'听说你今天被赵总夸了？厉害厉害！', choices:['哈哈还好啦~','小美消息好灵通！','运气好而已！'] },
       { text:'周末公司有活动，你去吗？', choices:['去的去的！','什么活动呀？','我想想...'] }
     ]
   },
@@ -2083,7 +2143,7 @@ GAME.DIALOG_POOLS = {
       { text:'茶水间有咖啡和零食，随便拿~', choices:['谢谢！太好了！','我这就去看看！','知道啦~'] }
     ],
     mid: [
-      { text:'王经理今天心情不太好，小心点别被抓到摸鱼...', choices:['哦...那我还是干活吧','好的我注意！','谢谢提醒！'] },
+      { text:'赵经理今天心情不太好，小心点别被抓到摸鱼...', choices:['哦...那我还是干活吧','好的我注意！','谢谢提醒！'] },
       { text:'中午一起拼个外卖吗？', choices:['好啊好啊！','太好了谢谢！','我...我带饭了...'] },
       { text:'你做的那个方案我看了，挺不错的！', choices:['哈哈谢谢！','还差得远呢','可以请教一下哪里需要改进吗？'] }
     ],
@@ -2298,9 +2358,9 @@ GAME.checkRandomEvent = function() {
 };
 
 GAME.eventBossPatrol = function() {
-  GAME.pushToast('⚠️ 王总突然出门巡视了！别被他抓到摸鱼！', 'warning');
+  GAME.pushToast('⚠️ 赵总突然出门巡视了！别被他抓到摸鱼！', 'warning');
   GAME.playSFX('hurt');
-  // 5 秒后检查玩家是否靠近王总
+  // 5 秒后检查玩家是否靠近赵总
   setTimeout(() => {
     const boss = GAME.npcs.find(n => n.type === 'zengzong');
     if (!boss) return;
@@ -2309,7 +2369,7 @@ GAME.eventBossPatrol = function() {
     const dist = Math.sqrt(dx*dx + dy*dy);
     if (dist < 80) {
       GAME.player.hp -= 12;
-      GAME.pushToast('😱 被王总抓到了！-12 HP', 'fail');
+      GAME.pushToast('😱 被赵总抓到了！-12 HP', 'fail');
       GAME.playSFX('fail');
     } else {
       GAME.pushToast('✅ 还好没被发现~', 'success');
@@ -2389,7 +2449,7 @@ GAME.eventGossipCaught = function() {
   GAME.pushToast('💬 你正在跟同事八卦...', 'warning');
   setTimeout(() => {
     GAME.player.hp -= 10;
-    GAME.pushToast('😱 王总路过听到了！-10 HP', 'fail');
+    GAME.pushToast('😱 赵总路过听到了！-10 HP', 'fail');
     GAME.playSFX('fail');
   }, 2500);
 };
@@ -2458,15 +2518,18 @@ GAME.render = function() {
   sprites.sort((a, b) => a.y - b.y);
   sprites.forEach(s => s.draw());
 
-  // 交互物品感叹号（每10秒出现一次，持续约3秒）
+  // 交互物品感叹号（每10秒出现一次，持续约3秒，最多5个同时显示）
   const HILITE = new Set([T.PHONE, T.FAX, T.WATER_COOLER, T.COMPUTER]);
   const period = 600, flashLen = 180;
   const phase = GAME.tick % period;
   const showAlert = phase < flashLen;
   if (showAlert) {
     const fade = phase < 20 ? phase/20 : (phase > flashLen-20 ? (flashLen-phase)/20 : 1);
+    let alertCount = 0;
+    const MAX_ALERTS = 5;
     for (let ty=startTY; ty<endTY; ty++) {
       for (let tx=startTX; tx<endTX; tx++) {
+        if (alertCount >= MAX_ALERTS) break;
         if (tx<0||ty<0||tx>=GAME.MAP_W||ty>=GAME.MAP_H) continue;
         const t = GAME.map[ty][tx];
         if (!HILITE.has(t)) continue;
@@ -2480,7 +2543,9 @@ GAME.render = function() {
         ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('!', cx, cy-1);
         ctx.globalAlpha = 1;
+        alertCount++;
       }
+      if (alertCount >= MAX_ALERTS) break;
     }
   }
 
@@ -2534,7 +2599,7 @@ GAME.drawHUD = function() {
       ctx.fillRect(Math.floor(sx-tipW/2), Math.floor(sy-8), tipW, 14);
       ctx.fillStyle = '#ffd93d';
       const tipText = (npc.type === 'xiaojie') ? '✨ E 千师傅' :
-                      (npc.type === 'zengzong') ? '👑 E 王总' :
+                      (npc.type === 'zengzong') ? '👑 E 赵总' :
                       (npc.type === 'xushifu') ? '📋 E 许师傅' : 'E 交谈';
       ctx.fillText(tipText, sx, sy-5);
       return;
@@ -2613,7 +2678,7 @@ GAME.triggerGameOver = function(reason) {
     summary.innerHTML = `恭喜你撑到了18:00！<br>完成了 ${GAME.player.tasksDone} 项任务<br>最终血量：${Math.floor(GAME.player.hp)}<br>明天继续加油！`;
   } else {
     title.textContent = '😫 被骂惨了...';
-    summary.innerHTML = `血量归零！王经理把你骂了一顿...<br>完成了 ${GAME.player.tasksDone} 项任务<br>今天表现不太好哦~<br>要不要再试一次？`;
+    summary.innerHTML = `血量归零！赵经理把你骂了一顿...<br>完成了 ${GAME.player.tasksDone} 项任务<br>今天表现不太好哦~<br>要不要再试一次？`;
   }
 };
 
