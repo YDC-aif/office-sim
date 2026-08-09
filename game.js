@@ -1,5 +1,6 @@
-// ============================================================
-//  入职第一天 - 像素风办公模拟器 v3.1
+﻿// ============================================================
+//  入职第一天 - 像素风办公模拟器 v4.0
+//  保留所有低级代码，重写全部高级系统
 // ============================================================
 
 window.addEventListener('error', function(e) {
@@ -11,14 +12,19 @@ if (!canvas) { console.error('Canvas #game not found!'); }
 const ctx = canvas ? canvas.getContext('2d') : null;
 if (ctx) ctx.imageSmoothingEnabled = false;
 
-// ==================== 角色立绘图片加载系统 ====================
+// ==================== 角色立绘图片加载系统 (完全保留) ====================
 const PORTRAITS = {
   xiaojie:       'assets/qianzhi.png',
   receptionist:  'assets/xiaomei.png',
   zengzong:      'assets/zhaojingli.png',
   player:        'assets/player.png',
   xushifu:       'assets/xushifu.png',
-  coworker:      'assets/coworker.png'
+  coworker:      'assets/coworker.png',
+  wangjie:       'assets/wangjie.png',
+  xiaoxu:        'assets/xiaoxu.png',
+  xiaocang:      'assets/xiaocang.png',
+  xiaopang:      'assets/xiaopang.png',
+  bg_desk:       'assets/bg_desk.png'
 };
 const imgCache = {};
 Object.entries(PORTRAITS).forEach(([key, src]) => {
@@ -30,6 +36,10 @@ Object.entries(PORTRAITS).forEach(([key, src]) => {
 });
 function drawPortraitOnCanvas(pctx, type, w, h) {
   const img = imgCache[type];
+  if (!pctx || !pctx.canvas) return;
+  const canvasEl = pctx.canvas;
+  if (canvasEl.width !== w) canvasEl.width = w;
+  if (canvasEl.height !== h) canvasEl.height = h;
   pctx.clearRect(0, 0, w, h);
   if (img && img._ok) {
     const ratio = img.width / img.height;
@@ -59,7 +69,7 @@ const GAME = {
   T: { FLOOR:0, WALL:1, DESK:2, CHAIR:3, PHONE:4, COMPUTER:5, FAX:6,
     PLANT:7, COFFEE:8, FISH_TANK:9, CABINET:10, DOOR:11, CLOCK:12,
     SIGN:13, WINDOW:14, RUG:15, PRINTER:16, WATER_COOLER:17,
-    FILE_PILE:18, WHITEBOARD:19 },
+    FILE_PILE:18, WHITEBOARD:19, LOCKER:20 },
 
   C: {
     fl:'#f5e6c8', fd:'#e8d5a8', fshade:'#dcc89a',
@@ -101,21 +111,44 @@ const GAME = {
   inDialog: false,
   inMiniGame: false,
   dialogNPC: null,
-  totalTasks: 0,
   musicTimer: null,
   audioCtx: null, musicGain: null, sfxGain: null,
 
   taskList: [],
   taskCompletedIds: new Set(),
   taskIdCounter: 0,
+  taskDeadlines: {},
 
-  // ===== 好感度系统 =====
   affection: {},
   affectionMax: 100,
-  affectionEventFired: {}
+  affectionEventFired: {},
+
+  stamina: 100,
+  maxStamina: 100,
+  hp: 100,
+  maxHp: 100,
+  speedMul: 1,
+  difficulty: 'normal',
+  day: 1,
+  careerLevel: 0,
+  playerTitle: '实习生',
+  inventory: [],
+  sprinting: false,
+  sprintTimer: 0,
+  sprintStaminaDrain: 1.2,
+  lowHpWarnTimer: 0,
+  currentPeriod: 'morning',
+  pendingEnding: null,
+  tutorialShown: false,
+  eventCooldown: 0,
+  printerBroken: false,
+  _stDrainRate: 0.5,
+  _eventDamageMul: 1.0,
+  activeTask: null,
+  activeTaskGlowTimer: 0
 };
 
-// ==================== 地图生成 ====================
+// ==================== 地图生成 (完全保留) ====================
 GAME.generateMap = function() {
   const m = Array(GAME.MAP_H).fill(null).map(() => Array(GAME.MAP_W).fill(GAME.T.FLOOR));
   const T = GAME.T;
@@ -147,7 +180,6 @@ GAME.generateMap = function() {
   m[4][GAME.MAP_W-10]=T.COMPUTER; m[4][GAME.MAP_W-9]=T.COFFEE; m[4][GAME.MAP_W-8]=T.FILE_PILE;
   m[6][GAME.MAP_W-9]=T.CHAIR; m[4][GAME.MAP_W-4]=T.WHITEBOARD;
 
-  // 左侧留空走廊区 (x=2~10) 避免被左侧面板遮挡
   for (let col = 0; col < 3; col++) {
     const bx = 12 + col*4;
     for (let row = 0; row < 3; row++) {
@@ -185,6 +217,9 @@ GAME.generateMap = function() {
   m[GAME.MAP_H-4][GAME.MAP_W-3] = T.PLANT;
   m[GAME.MAP_H-5][GAME.MAP_W-3] = T.FISH_TANK;
 
+  m[9][2] = T.LOCKER;
+  m[10][2] = T.LOCKER;
+
   return m;
 };
 
@@ -194,10 +229,9 @@ GAME.isSolid = function(x, y) {
   const t = GAME.map[y][x];
   return [T.WALL,T.DESK,T.COMPUTER,T.PHONE,T.FAX,T.PLANT,T.COFFEE,
     T.FISH_TANK,T.CABINET,T.DOOR,T.WINDOW,T.WHITEBOARD,T.PRINTER,
-    T.WATER_COOLER,T.FILE_PILE].includes(t);
+    T.WATER_COOLER,T.FILE_PILE,T.LOCKER].includes(t);
 };
 
-// 精确圆-矩形碰撞检测（扫描圆上多点）
 GAME.checkCollision = function(cx, cy, radius) {
   const T = GAME.TILE;
   const minTX = Math.floor((cx - radius) / T);
@@ -216,7 +250,6 @@ GAME.checkCollision = function(cx, cy, radius) {
   return false;
 };
 
-// 地图边界保护
 GAME.clampToMap = function(obj, radius) {
   const T = GAME.TILE;
   const maxX = GAME.MAP_W * T - radius - 1;
@@ -227,7 +260,7 @@ GAME.clampToMap = function(obj, radius) {
   if (obj.y > maxY) obj.y = maxY;
 };
 
-// ==================== 精细瓦片绘制 ====================
+// ==================== 精细瓦片绘制 (完全保留 + 新增 LOCKER) ====================
 GAME.drawTile = function(ctx, type, px, py, tick) {
   const s = GAME.TILE, c = GAME.C, T = GAME.T;
   const tx = Math.floor(px/s), ty = Math.floor(py/s);
@@ -245,7 +278,6 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
         ctx.fillStyle = isEven ? '#e8d5a8' : '#dcc89a';
         ctx.fillRect(px + 3, py + 11, 3, 1);
       }
-      // 地板缝
       ctx.fillStyle = 'rgba(0,0,0,0.05)';
       if (ty % 2 === 0) ctx.fillRect(px, py, s, 1);
       if (tx % 4 === 0) ctx.fillRect(px, py, 1, s);
@@ -263,20 +295,15 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
       break;
     }
     case T.WALL: {
-      // 顶部高光条
       ctx.fillStyle = '#d8c8a8'; ctx.fillRect(px, py, s, 1);
-      // 主墙色
       ctx.fillStyle = c.wt; ctx.fillRect(px, py+1, s, 3);
       ctx.fillStyle = c.ws; ctx.fillRect(px, py+4, s, s-5);
-      // 底部阴影
       ctx.fillStyle = c.wd; ctx.fillRect(px, py+s-2, s, 2);
-      // 砖缝
       ctx.fillStyle = c.wline;
       ctx.fillRect(px+s/2, py+4, 1, s-5);
       ctx.fillRect(px, py+4, 1, 1); ctx.fillRect(px+s-1, py+4, 1, 1);
       ctx.fillRect(px+s/4, py+s-3, 1, 1);
       ctx.fillRect(px+s*3/4, py+s-3, 1, 1);
-      // 小污渍
       if ((tx*3+ty*5)%13 === 0) {
         ctx.fillStyle = 'rgba(80,60,40,0.3)';
         ctx.fillRect(px+10, py+8, 2, 1);
@@ -286,126 +313,95 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
     case T.WINDOW: {
       ctx.fillStyle = c.wt; ctx.fillRect(px, py, s, 3);
       ctx.fillStyle = '#557799'; ctx.fillRect(px, py+3, s, s-3);
-      // 窗户光
       const lightAlpha = Math.sin(tick*0.01)*0.15 + 0.75;
       ctx.globalAlpha = lightAlpha;
       ctx.fillStyle = '#88aacc'; ctx.fillRect(px+2, py+5, s-4, s-8);
-      // 外面的云
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
       const cloudX = (tick*0.2 + tx*20) % (s-4);
       ctx.fillRect(px+2+cloudX, py+6, 4, 1);
       ctx.fillRect(px+3+cloudX, py+7, 2, 1);
       ctx.globalAlpha = 1;
-      // 窗框
       ctx.fillStyle = '#446677';
       ctx.fillRect(px, py+3, s, 1);
       ctx.fillRect(px+s/2-0.5, py+3, 1, s-3);
       ctx.fillRect(px, py, 1, s); ctx.fillRect(px+s-1, py, 1, s);
-      // 窗台阴影
       ctx.fillStyle = c.wd; ctx.fillRect(px, py+s-1, s, 1);
       break;
     }
     case T.DESK: {
-      // 桌腿阴影
       ctx.fillStyle = 'rgba(0,0,0,0.2)';
       ctx.fillRect(px+1, py+s-3, 2, 2);
       ctx.fillRect(px+s-3, py+s-3, 2, 2);
-      // 桌沿
       ctx.fillStyle = c.dw_edge; ctx.fillRect(px, py, s, s);
-      // 桌面主体
       ctx.fillStyle = c.dw_mid; ctx.fillRect(px+1, py+1, s-2, s-5);
-      // 桌面高光
       ctx.fillStyle = c.dw_light;
       ctx.fillRect(px+1, py+1, s-2, 2);
       ctx.fillRect(px+1, py+3, s-4, 1);
-      // 桌面阴影
       ctx.fillStyle = c.dw_dark;
       ctx.fillRect(px+1, py+s-5, s-2, 3);
-      // 木纹线条
       ctx.fillStyle = 'rgba(90,60,24,0.25)';
       ctx.fillRect(px+2, py+5, s-4, 1);
       ctx.fillRect(px+2, py+9, s-4, 1);
       ctx.fillRect(px+2, py+12, s-6, 1);
-      // 桌面反光点
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.fillRect(px+3, py+1, 2, 1);
       ctx.fillRect(px+11, py+2, 1, 1);
-      // 底部阴影条
       ctx.fillStyle = c.dw_edge; ctx.fillRect(px, py+s-1, s, 1);
       break;
     }
     case T.CHAIR: {
-      // 椅背
       ctx.fillStyle = '#2a2a3a'; ctx.fillRect(px+3, py+2, s-6, 4);
       ctx.fillStyle = c.cb; ctx.fillRect(px+4, py+3, s-8, 2);
-      // 椅背高光
       ctx.fillStyle = '#4a4a5a'; ctx.fillRect(px+4, py+3, 2, 1);
-      // 坐垫
       ctx.fillStyle = c.cd; ctx.fillRect(px+2, py+6, s-4, 5);
       ctx.fillStyle = c.ch_shade;
       ctx.fillRect(px+3, py+7, s-6, 3);
       ctx.fillRect(px+2, py+10, s-4, 1);
-      // 坐垫高光
       ctx.fillStyle = '#3a3a4a'; ctx.fillRect(px+3, py+6, 3, 1);
-      // 椅腿
       ctx.fillStyle = '#2a2a3a';
       ctx.fillRect(px+5, py+11, 1, 3); ctx.fillRect(px+10, py+11, 1, 3);
       ctx.fillRect(px+5, py+s-3, 2, 2); ctx.fillRect(px+s-7, py+s-3, 2, 2);
       break;
     }
     case T.COMPUTER: {
-      // 底座阴影
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fillRect(px+2, py+15, s-4, 1);
-      // 底座
       ctx.fillStyle = c.pstand;
       ctx.fillRect(px+4, py+11, s-8, 2);
       ctx.fillRect(px+3, py+13, s-6, 2);
       ctx.fillRect(px+2, py+15, s-4, 1);
-      // 显示器外壳
       ctx.fillStyle = '#1a1a28'; ctx.fillRect(px+1, py+1, s-2, 10);
       ctx.fillStyle = c.py; ctx.fillRect(px+2, py+2, s-4, 8);
       ctx.fillStyle = '#333344'; ctx.fillRect(px+3, py+3, s-6, 6);
-      // 屏幕
       ctx.fillStyle = c.ps; ctx.fillRect(px+4, py+4, s-8, 4);
-      // 屏幕内容（动画）
       ctx.fillStyle = Math.floor(tick/60)%2 ? c.pon : '#2a4a3a';
       ctx.fillRect(px+5, py+5, 5, 1);
       ctx.fillRect(px+5, py+6, 3, 1);
       ctx.fillRect(px+5, py+8, 4, 1);
-      // 屏幕反光
       ctx.fillStyle = 'rgba(255,255,255,0.2)';
       ctx.fillRect(px+4, py+4, 2, 1);
       ctx.fillRect(px+4, py+5, 1, 1);
-      // 屏幕边框
       ctx.fillStyle = '#222';
       ctx.fillRect(px+2, py+10, s-4, 1);
-      // 键盘暗示
       ctx.fillStyle = '#444'; ctx.fillRect(px+4, py+14, s-8, 1);
       break;
     }
     case T.PHONE: {
-      // 电话机座阴影
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(px+3, py+14, s-6, 1);
-      // 话筒
       ctx.fillStyle = c.pb; ctx.fillRect(px+3, py+3, s-6, 5);
       ctx.fillStyle = c.pd; ctx.fillRect(px+3, py+3, s-6, 2);
       ctx.fillStyle = c.plight;
       ctx.fillRect(px+4, py+4, s-8, 1);
       ctx.fillRect(px+4, py+7, 2, 2); ctx.fillRect(px+s-6, py+7, 2, 2);
       ctx.fillStyle = '#111'; ctx.fillRect(px+5, py+8, 1, 1); ctx.fillRect(px+s-6, py+8, 1, 1);
-      // 话筒高光
       ctx.fillStyle = '#997755'; ctx.fillRect(px+3, py+3, 1, 4);
-      // 话机座
       ctx.fillStyle = c.pb; ctx.fillRect(px+5, py+8, s-10, 4);
       ctx.fillStyle = c.pd; ctx.fillRect(px+5, py+11, s-10, 1);
       ctx.fillStyle = c.plight; ctx.fillRect(px+5, py+8, s-10, 1);
-      // 按钮
       ctx.fillStyle = '#333';
       ctx.fillRect(px+6, py+10, 1, 1); ctx.fillRect(px+8, py+10, 1, 1);
       ctx.fillRect(px+10, py+10, 1, 1); ctx.fillRect(px+12, py+10, 1, 1);
-      // 指示灯（动画）
       const ringColor = Math.sin(tick*0.05) > 0.5 ? '#ff3344' : '#661122';
       ctx.fillStyle = ringColor; ctx.fillRect(px+5, py+9, 1, 1);
       break;
@@ -414,70 +410,53 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
       ctx.fillStyle = '#666'; ctx.fillRect(px+1, py+2, s-2, 10);
       ctx.fillStyle = '#888'; ctx.fillRect(px+2, py+3, s-4, 8);
       ctx.fillStyle = '#555'; ctx.fillRect(px+2, py+3, s-4, 2);
-      // 显示屏
       ctx.fillStyle = '#113322';
       ctx.fillRect(px+3, py+4, 4, 2);
       ctx.fillStyle = '#4af0a0';
       ctx.fillRect(px+4, py+4, 2, 1); ctx.fillRect(px+4, py+5, 1, 1);
-      // 按钮
       ctx.fillStyle = '#ff5555'; ctx.fillRect(px+10, py+4, 2, 1);
       ctx.fillStyle = '#444'; ctx.fillRect(px+8, py+4, 1, 1);
-      // 进纸口
       ctx.fillStyle = '#222'; ctx.fillRect(px+2, py+7, s-4, 1);
-      // 出纸口 + 纸
       ctx.fillStyle = '#fff';
       ctx.fillRect(px+3, py+11, s-6, 1);
       ctx.fillRect(px+4, py+12, s-8, 2);
       ctx.fillStyle = '#aaa'; ctx.fillRect(px+4, py+12, s-8, 1);
-      // 底部阴影
       ctx.fillStyle = '#333'; ctx.fillRect(px+1, py+13, s-2, 1);
       break;
     }
     case T.PLANT: {
-      // 花盆阴影
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(px+4, py+14, s-8, 1);
-      // 花盆
       ctx.fillStyle = c.pot_dark; ctx.fillRect(px+4, py+12, 8, 2);
       ctx.fillStyle = c.pot; ctx.fillRect(px+5, py+8, 6, 5);
-      // 花盆高光
       ctx.fillStyle = '#aa7a4a'; ctx.fillRect(px+5, py+8, 1, 5);
       ctx.fillStyle = '#885828'; ctx.fillRect(px+10, py+8, 1, 5);
       ctx.fillStyle = c.pot_dark; ctx.fillRect(px+5, py+12, 6, 1);
-      // 土壤
       ctx.fillStyle = '#4a2a0a'; ctx.fillRect(px+5, py+7, 6, 2);
       ctx.fillStyle = '#6a3a1a'; ctx.fillRect(px+6, py+8, 4, 1);
-      // 叶子
       ctx.fillStyle = c.pg_dark; ctx.fillRect(px+6, py+7, 4, 1);
       ctx.fillStyle = c.pg_light; ctx.fillRect(px+5, py+6, 6, 2);
       ctx.fillRect(px+4, py+5, 3, 3); ctx.fillRect(px+10, py+5, 3, 3);
       ctx.fillRect(px+6, py+4, 4, 2);
       ctx.fillStyle = c.pg; ctx.fillRect(px+6, py+3, 4, 2);
       ctx.fillRect(px+7, py+5, 2, 2);
-      // 叶尖高光
       ctx.fillStyle = c.pg_light; ctx.fillRect(px+7, py+3, 1, 1);
       ctx.fillRect(px+8, py+2, 1, 1);
       break;
     }
     case T.COFFEE: {
-      // 杯子阴影
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(px+4, py+13, 6, 1);
-      // 杯子
       ctx.fillStyle = c.cd2; ctx.fillRect(px+10, py+6, 2, 3);
       ctx.fillStyle = c.cu;
       ctx.fillRect(px+4, py+5, 6, 7);
       ctx.fillRect(px+10, py+6, 2, 4);
-      // 杯子阴影
       ctx.fillStyle = '#bbbbbb'; ctx.fillRect(px+4, py+10, 6, 1);
       ctx.fillRect(px+10, py+9, 2, 1);
-      // 咖啡液面
       ctx.fillStyle = c.cd2; ctx.fillRect(px+4, py+5, 6, 2);
       ctx.fillStyle = '#3a2a1a'; ctx.fillRect(px+4, py+6, 6, 1);
       ctx.fillStyle = '#5a3a2a'; ctx.fillRect(px+10, py+7, 2, 1);
-      // 杯口高光
       ctx.fillStyle = '#fff'; ctx.fillRect(px+4, py+5, 2, 1);
-      // 蒸汽动画
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
       const so1 = Math.sin(tick*0.08)*2, so2 = Math.sin(tick*0.1+1)*2;
       ctx.fillRect(px+5, py+2+so1, 1, 2);
@@ -486,93 +465,84 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
       break;
     }
     case T.FISH_TANK: {
-      // 底部阴影
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fillRect(px+1, py+14, s-2, 1);
-      // 外框
       ctx.fillStyle = '#223344'; ctx.fillRect(px+1, py+1, s-2, s-1);
       ctx.fillStyle = '#334455'; ctx.fillRect(px+2, py+2, s-4, s-3);
       ctx.fillRect(px+1, py+1, 1, s-1); ctx.fillRect(px+s-2, py+1, 1, s-1);
-      // 水
       ctx.fillStyle = c.fw_deep; ctx.fillRect(px+3, py+3, s-6, s-5);
       ctx.fillStyle = c.fw; ctx.fillRect(px+4, py+4, s-8, s-7);
-      // 水面高光
       ctx.fillStyle = 'rgba(200,240,255,0.4)';
       ctx.fillRect(px+4, py+4, 4, 1); ctx.fillRect(px+9, py+5, 2, 1);
-      // 小鱼动画
       const fx = Math.sin(tick*0.03)*3+7, fy = Math.cos(tick*0.02)*2+10;
       ctx.fillStyle = c.fo;
       ctx.fillRect(px+fx, py+fy, 3, 2); ctx.fillRect(px+fx-1, py+fy, 1, 2);
       ctx.fillRect(px+fx+3, py+fy, 1, 1);
       ctx.fillStyle = '#222'; ctx.fillRect(px+fx+1, py+fy, 1, 1);
-      // 气泡
       const bx = 6 + Math.floor((tick*0.5) % 5);
       ctx.fillStyle = c.fbubble; ctx.globalAlpha = 0.6;
       ctx.fillRect(px+bx, py+((tick*0.8)%10)+4, 1, 1);
       ctx.fillRect(px+12, py+((tick*0.4)%10)+4, 1, 1);
       ctx.globalAlpha = 1;
-      // 底部装饰（小石子）
       ctx.fillStyle = '#ffcc88';
       ctx.fillRect(px+3, py+13, 2, 1); ctx.fillRect(px+11, py+13, 2, 1);
       ctx.fillRect(px+6, py+14, 1, 1); ctx.fillRect(px+9, py+14, 1, 1);
-      // 水草
       ctx.fillStyle = '#4a9a4a';
       ctx.fillRect(px+4, py+11, 1, 3); ctx.fillRect(px+11, py+10, 1, 4);
       break;
     }
     case T.CABINET: {
-      // 顶部高光
       ctx.fillStyle = '#c8a878'; ctx.fillRect(px, py, s, 2);
-      // 主体
       ctx.fillStyle = c.wo; ctx.fillRect(px, py+2, s, s-3);
-      // 木纹
       ctx.fillStyle = c.wod;
       ctx.fillRect(px, py+s-2, s, 2);
       ctx.fillRect(px+1, py+5, s-2, 1);
       ctx.fillRect(px+1, py+10, s-2, 1);
-      // 门分割线
       ctx.fillRect(px+s/2-0.5, py+2, 1, s-4);
-      // 门把手
       ctx.fillStyle = '#3a2a1a';
       ctx.fillRect(px+3, py+6, 2, 2); ctx.fillRect(px+s-5, py+6, 2, 2);
       ctx.fillStyle = '#ffd93d';
       ctx.fillRect(px+4, py+6, 1, 1); ctx.fillRect(px+s-4, py+6, 1, 1);
-      // 高光点
       ctx.fillStyle = '#fff'; ctx.fillRect(px+3, py+3, 1, 1); ctx.fillRect(px+12, py+3, 1, 1);
+      break;
+    }
+    case T.LOCKER: {
+      ctx.fillStyle = '#aabbcc'; ctx.fillRect(px, py, s, s);
+      ctx.fillStyle = '#8899aa'; ctx.fillRect(px, py+s-2, s, 2);
+      ctx.fillStyle = '#778899'; ctx.fillRect(px+1, py+1, s-2, s-4);
+      ctx.fillStyle = '#fff'; ctx.fillRect(px+2, py+2, s-4, 1);
+      ctx.fillStyle = '#445566'; ctx.fillRect(px+s/2-0.5, py+1, 1, s-3);
+      ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+s/2-1, py+7, 2, 3);
+      ctx.fillStyle = '#667788'; ctx.fillRect(px+2, py+11, s-4, 1);
+      ctx.fillStyle = '#ffcc22'; ctx.fillRect(px+3, py+4, 1, 1);
+      ctx.fillStyle = '#cc9922'; ctx.fillRect(px+12, py+4, 1, 1);
       break;
     }
     case T.DOOR: {
       ctx.fillStyle = c.dd2; ctx.fillRect(px+2, py, s-4, 1);
       ctx.fillRect(px+2, py+s-2, s-4, 2);
-      // 门主体
       ctx.fillStyle = c.db; ctx.fillRect(px+2, py+1, s-4, s-2);
-      // 木纹
       ctx.fillStyle = c.dd2;
       ctx.fillRect(px+2, py+1, s-4, 1);
       ctx.fillRect(px+2, py+s/2-0.5, s-4, 1);
       ctx.fillRect(px+3, py+4, 1, 4); ctx.fillRect(px+s-4, py+8, 1, 4);
-      // 门玻璃
       ctx.fillStyle = '#88bbdd';
       ctx.fillRect(px+4, py+3, s-8, 4);
       ctx.fillStyle = '#aaccff'; ctx.fillRect(px+4, py+3, s-8, 1);
-      // 门把手
       ctx.fillStyle = '#ffd93d';
       ctx.fillRect(px+s-5, py+s/2-1, 2, 3);
       ctx.fillStyle = '#aa8800'; ctx.fillRect(px+s-4, py+s/2-1, 1, 3);
       break;
     }
     case T.CLOCK: {
-      // 外框
       ctx.fillStyle = '#ddd'; ctx.fillRect(px+1, py, s-2, s-1);
       ctx.fillStyle = '#bbb'; ctx.fillRect(px+1, py, s-2, 1);
       ctx.fillStyle = '#999'; ctx.fillRect(px+1, py+s-2, s-2, 1);
-      // 表盘
       ctx.fillStyle = '#2a2a3a'; ctx.fillRect(px+2, py+1, s-4, s-4);
       ctx.fillStyle = '#3a3a4a'; ctx.fillRect(px+2, py+1, s-4, 1);
       ctx.fillStyle = '#fff';
       ctx.fillRect(px+7, py+2, 2, 1); ctx.fillRect(px+7, py+11, 2, 1);
       ctx.fillRect(px+2, py+6, 1, 2); ctx.fillRect(px+13, py+6, 1, 2);
-      // 指针动画
       const hAngle = (GAME.gameTime - 8*60) / 10 * Math.PI / 6;
       const mAngle = (GAME.gameTime % 60) / 60 * Math.PI * 2;
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
@@ -590,79 +560,60 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
     case T.PRINTER: {
       ctx.fillStyle = '#ddd'; ctx.fillRect(px+2, py+2, s-4, s-4);
       ctx.fillStyle = '#bbb'; ctx.fillRect(px+2, py+2, s-4, 2);
-      // 显示屏
       ctx.fillStyle = '#444'; ctx.fillRect(px+3, py+5, s-6, 3);
       ctx.fillStyle = '#4af0a0';
       ctx.fillRect(px+4, py+5, 3, 1); ctx.fillRect(px+4, py+6, 2, 1);
-      // 按钮
       ctx.fillStyle = '#ff5555'; ctx.fillRect(px+s-6, py+5, 2, 2);
       ctx.fillStyle = '#448844'; ctx.fillRect(px+s-9, py+6, 1, 1);
-      // 出纸口 + 纸
       ctx.fillStyle = '#fff';
       ctx.fillRect(px+4, py+9, s-8, 1);
       ctx.fillRect(px+5, py+10, s-10, 3);
       ctx.fillStyle = '#ddd'; ctx.fillRect(px+5, py+10, s-10, 1);
       ctx.fillStyle = '#888'; ctx.fillRect(px+6, py+12, 3, 1);
-      // 底部阴影
       ctx.fillStyle = '#555'; ctx.fillRect(px+2, py+s-2, s-4, 2);
       break;
     }
     case T.WATER_COOLER: {
-      // 水桶
       ctx.fillStyle = '#aaddff'; ctx.fillRect(px+5, py, 6, 8);
       ctx.fillStyle = '#88ccff'; ctx.fillRect(px+5, py+2, 6, 1);
       ctx.fillStyle = '#66aadd'; ctx.fillRect(px+5, py+7, 6, 1);
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
       ctx.fillRect(px+6, py+1, 2, 3); ctx.fillRect(px+9, py+3, 1, 2);
-      // 机身
       ctx.fillStyle = '#777'; ctx.fillRect(px+3, py+8, 10, 7);
       ctx.fillStyle = '#888'; ctx.fillRect(px+3, py+8, 10, 1);
       ctx.fillStyle = '#666'; ctx.fillRect(px+3, py+14, 10, 1);
-      // 水龙头
       ctx.fillStyle = '#444'; ctx.fillRect(px+5, py+10, 6, 3);
       ctx.fillStyle = '#222'; ctx.fillRect(px+6, py+11, 1, 2); ctx.fillRect(px+9, py+11, 1, 2);
-      // 开关标签
       ctx.fillStyle = '#3aaaff'; ctx.fillRect(px+6, py+11, 1, 1);
-      // 水杯位置
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(px+6, py+14, 4, 1);
       break;
     }
     case T.FILE_PILE: {
-      // 文件堆阴影
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(px+2, py+14, s-4, 1);
-      // 文件堆
       ctx.fillStyle = '#eee'; ctx.fillRect(px+3, py+4, 10, 10);
       ctx.fillStyle = '#fff'; ctx.fillRect(px+3, py+4, 10, 1);
-      // 文件层次
       ctx.fillStyle = '#ddd';
       ctx.fillRect(px+2, py+5, 10, 1);
       ctx.fillRect(px+4, py+7, 10, 1);
       ctx.fillRect(px+3, py+9, 10, 1);
       ctx.fillRect(px+4, py+11, 10, 1);
       ctx.fillRect(px+3, py+13, 10, 1);
-      // 红色标签
       ctx.fillStyle = '#ff4444';
       ctx.fillRect(px+5, py+6, 4, 1);
       ctx.fillRect(px+6, py+8, 5, 1);
       ctx.fillRect(px+5, py+10, 3, 1);
       ctx.fillRect(px+7, py+12, 4, 1);
-      // 胶带
       ctx.fillStyle = '#ffdd66'; ctx.fillRect(px+4, py+5, 3, 2);
       break;
     }
     case T.WHITEBOARD: {
-      // 边框
       ctx.fillStyle = '#aaa'; ctx.fillRect(px, py, s, s);
       ctx.fillStyle = '#888'; ctx.fillRect(px, py+s-1, s, 1);
-      // 白板主体
       ctx.fillStyle = '#f0f0f0'; ctx.fillRect(px+1, py+1, s-2, s-2);
       ctx.fillStyle = '#ddd'; ctx.fillRect(px+1, py+1, s-2, 1);
-      // 擦痕
       ctx.fillStyle = 'rgba(200,200,200,0.3)';
       ctx.fillRect(px+3, py+6, 4, 1); ctx.fillRect(px+9, py+11, 3, 1);
-      // 板书（每周变化）
-      const weekTick = Math.floor(tick/3600);
       ctx.fillStyle = '#2a7a2a';
       ctx.fillRect(px+3, py+3, 6, 1); ctx.fillRect(px+3, py+5, 4, 1);
       ctx.fillStyle = '#3a8a3a';
@@ -670,7 +621,6 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
       ctx.fillStyle = '#cc3333'; ctx.fillRect(px+3, py+10, 8, 1);
       ctx.fillStyle = '#dd4444'; ctx.fillRect(px+3, py+12, 5, 1);
       ctx.fillStyle = '#333'; ctx.fillRect(px+7, py+12, 3, 1);
-      // 白板擦
       ctx.fillStyle = '#cc8844'; ctx.fillRect(px+s-5, py+s-4, 3, 2);
       ctx.fillStyle = '#88ccff'; ctx.fillRect(px+s-5, py+s-4, 3, 1);
       break;
@@ -678,430 +628,155 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
   }
 };
 
-// ==================== 精细角色精灵 ====================
+// ==================== 角色精灵 (保留身体, 移除头发/脸/眼/嘴) ====================
 const SPRITE_W = 24, SPRITE_H = 36;
 
-GAME.drawPlayer = function(ctx, x, y, facing, tick) {
+GAME.drawPlayer = function(ctx, player) {
   const c = GAME.C;
-  const bob = Math.floor(Math.sin(tick*0.1)*1.5);
-  const step = GAME.player.frame;
-  const px = x - 12, py = y - 18 - bob;
+  const bob = Math.floor(Math.sin(GAME.tick*0.1)*1.5);
+  const step = player.frame;
+  const px = player.x - 12, py = player.y - 14 - bob;
 
-  // 地面阴影（椭圆）
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(px+4, py+32, 16, 3);
+  ctx.fillRect(px+4, py+28, 16, 3);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ctx.fillRect(px+6, py+34, 12, 2);
+  ctx.fillRect(px+6, py+30, 12, 2);
 
-  // 脚（走路动画）
   const footOffset = step === 1 ? 1 : 0;
   ctx.fillStyle = c.se_shade;
-  ctx.fillRect(px+6-footOffset, py+30, 5, 3);
-  ctx.fillRect(px+13+footOffset, py+30, 5, 3);
+  ctx.fillRect(px+6-footOffset, py+26, 5, 3);
+  ctx.fillRect(px+13+footOffset, py+26, 5, 3);
   ctx.fillStyle = '#111';
-  ctx.fillRect(px+6-footOffset, py+29, 5, 1);
-  ctx.fillRect(px+13+footOffset, py+29, 5, 1);
+  ctx.fillRect(px+6-footOffset, py+25, 5, 1);
+  ctx.fillRect(px+13+footOffset, py+25, 5, 1);
   ctx.fillStyle = c.se;
-  ctx.fillRect(px+6, py+28, 5, 1);
-  ctx.fillRect(px+13, py+28, 5, 1);
+  ctx.fillRect(px+6, py+24, 5, 1);
+  ctx.fillRect(px+13, py+24, 5, 1);
 
-  // 裤子 - 主色
   ctx.fillStyle = c.sp;
-  ctx.fillRect(px+6, py+22, 5, 7);
-  ctx.fillRect(px+13, py+22, 5, 7);
-  // 裤子阴影
+  ctx.fillRect(px+6, py+18, 5, 7);
+  ctx.fillRect(px+13, py+18, 5, 7);
   ctx.fillStyle = c.sp_dark;
-  ctx.fillRect(px+10, py+22, 4, 7);
-  ctx.fillRect(px+6, py+27, 5, 2);
-  ctx.fillRect(px+13, py+27, 5, 2);
-  // 裤子高光
+  ctx.fillRect(px+10, py+18, 4, 7);
+  ctx.fillRect(px+6, py+23, 5, 2);
+  ctx.fillRect(px+13, py+23, 5, 2);
   ctx.fillStyle = '#6a8ab8';
-  ctx.fillRect(px+7, py+22, 1, 6);
-  ctx.fillRect(px+14, py+22, 1, 6);
+  ctx.fillRect(px+7, py+18, 1, 6);
+  ctx.fillRect(px+14, py+18, 1, 6);
 
-  // 腰带
-  ctx.fillStyle = '#3a3a50'; ctx.fillRect(px+6, py+20, 12, 2);
-  ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+20, 2, 2);
-  ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+21, 1, 1);
+  ctx.fillStyle = '#3a3a50'; ctx.fillRect(px+6, py+16, 12, 2);
+  ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+16, 2, 2);
+  ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+17, 1, 1);
 
-  // 衬衫 后背（左侧阴影）
-  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+5, py+10, 1, 11);
-  // 衬衫主体
-  ctx.fillStyle = c.sh; ctx.fillRect(px+6, py+11, 12, 9);
-  // 衬衫高光
-  ctx.fillStyle = '#ffffee'; ctx.fillRect(px+7, py+11, 2, 2);
-  // 衬衫右侧阴影
-  ctx.fillStyle = '#e0e0d0'; ctx.fillRect(px+16, py+11, 2, 9);
-  // 衬衫缝线
-  ctx.fillStyle = '#c0c0a8'; ctx.fillRect(px+11, py+12, 2, 8);
-  // 衣领
-  ctx.fillStyle = c.sh_collar; ctx.fillRect(px+9, py+10, 6, 2);
-  ctx.fillStyle = '#fff'; ctx.fillRect(px+11, py+11, 2, 1);
-  // 纽扣
-  ctx.fillStyle = '#888'; ctx.fillRect(px+11, py+14, 2, 1);
-  ctx.fillStyle = '#999'; ctx.fillRect(px+11, py+17, 2, 1);
-  ctx.fillStyle = '#aaa'; ctx.fillRect(px+11, py+19, 2, 1);
+  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+5, py+6, 1, 11);
+  ctx.fillStyle = c.sh; ctx.fillRect(px+6, py+7, 12, 9);
+  ctx.fillStyle = c.sh_collar; ctx.fillRect(px+9, py+6, 6, 2);
+  ctx.fillStyle = '#fff'; ctx.fillRect(px+11, py+7, 2, 1);
 
-  // 手臂
-  ctx.fillStyle = c.sh; ctx.fillRect(px+3, py+12, 3, 7);
-  ctx.fillRect(px+18, py+12, 3, 7);
-  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+3, py+18, 3, 1);
-  ctx.fillRect(px+18, py+18, 3, 1);
-  // 手臂高光
-  ctx.fillStyle = '#ffffee'; ctx.fillRect(px+4, py+12, 1, 5);
-  ctx.fillRect(px+19, py+12, 1, 5);
-  // 手
-  ctx.fillStyle = c.sk; ctx.fillRect(px+3, py+19, 3, 3);
-  ctx.fillRect(px+18, py+19, 3, 3);
-  ctx.fillStyle = c.sk_shade; ctx.fillRect(px+3, py+21, 3, 1);
-  ctx.fillRect(px+18, py+21, 3, 1);
-
-  // 脖子
-  ctx.fillStyle = c.sk; ctx.fillRect(px+10, py+9, 4, 2);
-  ctx.fillStyle = c.sk_shade; ctx.fillRect(px+10, py+10, 4, 1);
-
-  // 头部基础
-  ctx.fillStyle = c.sk; ctx.fillRect(px+7, py+4, 10, 6);
-  // 头部高光
-  ctx.fillStyle = c.sk_light; ctx.fillRect(px+8, py+5, 3, 2);
-  // 头部右侧阴影
-  ctx.fillStyle = c.sk_shade; ctx.fillRect(px+15, py+8, 2, 2);
-  // 下巴阴影
-  ctx.fillStyle = c.sk_shade; ctx.fillRect(px+8, py+9, 8, 1);
-
-  // 头发 - 分层
-  // 后发层
-  ctx.fillStyle = c.hr_dark; ctx.fillRect(px+5, py+6, 1, 4);
-  ctx.fillRect(px+18, py+6, 1, 4);
-  // 主发层
-  ctx.fillStyle = c.hr; ctx.fillRect(px+6, py+3, 12, 3);
-  ctx.fillRect(px+7, py+6, 10, 1);
-  // 头顶高光
-  ctx.fillStyle = c.hr_light; ctx.fillRect(px+7, py+3, 10, 1);
-  ctx.fillRect(px+8, py+2, 6, 1);
-  // 头顶翘发/呆毛
-  ctx.fillStyle = c.hr; ctx.fillRect(px+11, py+2, 2, 2);
-  ctx.fillRect(px+13, py+1, 1, 2);
-  // 侧发
-  ctx.fillStyle = c.hr_dark; ctx.fillRect(px+6, py+5, 1, 3);
-  ctx.fillRect(px+17, py+5, 1, 3);
-
-
-
-
+  ctx.fillStyle = c.sh; ctx.fillRect(px+3, py+8, 3, 7);
+  ctx.fillRect(px+18, py+8, 3, 7);
+  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+3, py+14, 3, 1);
+  ctx.fillRect(px+18, py+14, 3, 1);
+  ctx.fillStyle = c.sk; ctx.fillRect(px+3, py+15, 3, 3);
+  ctx.fillRect(px+18, py+15, 3, 3);
+  ctx.fillStyle = c.sk_shade; ctx.fillRect(px+3, py+17, 3, 1);
+  ctx.fillRect(px+18, py+17, 3, 1);
 };
 
-GAME.drawNPC = function(ctx, npc, tick) {
+GAME.drawNPC = function(ctx, npc) {
   const c = GAME.C;
-  const bob = npc.sit ? -6 : Math.floor(Math.sin(tick*0.08 + npc.x)*1);
-  const step = npc.sit ? 0 : Math.floor(tick/10) % 2;
-  const px = npc.x - 12, py = npc.y - 18 - bob;
+  const bob = npc.sit ? -6 : Math.floor(Math.sin(GAME.tick*0.08 + npc.x)*1);
+  const step = npc.sit ? 0 : Math.floor(GAME.tick/10) % 2;
+  const px = npc.x - 12, py = npc.y - 14 - bob;
   const type = npc.type || 'coworker';
 
-  // 赵总身高稍高
-  const hOffset = type === 'zengzong' ? -2 : (type === 'xushifu' ? 1 : 0);
-  if (hOffset !== 0) { /* 预留，暂时不加 */ }
-
-  // 地面阴影 (椭圆化)
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(px+4, py+32, 16, 3);
+  ctx.fillRect(px+4, py+28, 16, 3);
   ctx.fillStyle = 'rgba(0,0,0,0.15)';
-  ctx.fillRect(px+6, py+34, 12, 2);
+  ctx.fillRect(px+6, py+30, 12, 2);
 
   const shirt = npc.color, shirtDark = npc.colorDark || '#444466';
   const shirtLight = npc.colorLight || '#aabbee';
-  const skin = c.sk, skinLight = c.sk_light, skinShade = c.sk_shade;
+  const skin = c.sk, skinShade = c.sk_shade;
 
-  // 脚 (根据角色类型用不同鞋色)
   const footOffset = step === 1 ? 1 : 0;
   let shoeColor = c.se_shade, shoeColorTop = c.se;
   if (type === 'zengzong') { shoeColor = '#1a0a0a'; shoeColorTop = '#3a1a1a'; }
   else if (type === 'xushifu') { shoeColor = '#2a1a0a'; shoeColorTop = '#4a2a1a'; }
   ctx.fillStyle = shoeColor;
-  ctx.fillRect(px+6-footOffset, py+30, 5, 3);
-  ctx.fillRect(px+13+footOffset, py+30, 5, 3);
+  ctx.fillRect(px+6-footOffset, py+26, 5, 3);
+  ctx.fillRect(px+13+footOffset, py+26, 5, 3);
   ctx.fillStyle = '#111';
-  ctx.fillRect(px+6-footOffset, py+29, 5, 1);
-  ctx.fillRect(px+13+footOffset, py+29, 5, 1);
+  ctx.fillRect(px+6-footOffset, py+25, 5, 1);
+  ctx.fillRect(px+13+footOffset, py+25, 5, 1);
   ctx.fillStyle = shoeColorTop;
-  ctx.fillRect(px+6, py+28, 5, 1); ctx.fillRect(px+13, py+28, 5, 1);
+  ctx.fillRect(px+6, py+24, 5, 1); ctx.fillRect(px+13, py+24, 5, 1);
 
-  // 裤子 (赵总和许师傅用西裤颜色)
   let pantColor = '#5a5a6a', pantHighlight = '#7a7a8a';
   if (type === 'zengzong') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
   else if (type === 'xushifu') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
   ctx.fillStyle = pantColor;
-  ctx.fillRect(px+6, py+22, 5, 7); ctx.fillRect(px+13, py+22, 5, 7);
+  ctx.fillRect(px+6, py+18, 5, 7); ctx.fillRect(px+13, py+18, 5, 7);
   ctx.fillStyle = '#1a1a2a';
-  ctx.fillRect(px+10, py+22, 4, 7);
-  ctx.fillRect(px+6, py+27, 5, 2); ctx.fillRect(px+13, py+27, 5, 2);
+  ctx.fillRect(px+10, py+18, 4, 7);
+  ctx.fillRect(px+6, py+23, 5, 2); ctx.fillRect(px+13, py+23, 5, 2);
   ctx.fillStyle = pantHighlight;
-  ctx.fillRect(px+7, py+22, 1, 6); ctx.fillRect(px+14, py+22, 1, 6);
+  ctx.fillRect(px+7, py+18, 1, 6); ctx.fillRect(px+14, py+18, 1, 6);
 
-  // 腰带
-  ctx.fillStyle = '#3a3a50'; ctx.fillRect(px+6, py+20, 12, 2);
+  ctx.fillStyle = '#3a3a50'; ctx.fillRect(px+6, py+16, 12, 2);
   if (type === 'zengzong') {
-    ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+20, 2, 2);
-    ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+21, 1, 1);
+    ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+16, 2, 2);
+    ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+17, 1, 1);
   } else if (type === 'xiaojie') {
-    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+11, py+20, 2, 2);
+    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+11, py+16, 2, 2);
   }
 
-  // 身体 (衬衫/上衣)
-  ctx.fillStyle = shirtDark; ctx.fillRect(px+5, py+10, 1, 11);
-  ctx.fillRect(px+18, py+10, 1, 11);
-  ctx.fillStyle = shirt; ctx.fillRect(px+6, py+11, 12, 10);
-  ctx.fillStyle = shirtLight; ctx.fillRect(px+7, py+11, 2, 3);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(px+16, py+11, 2, 10);
+  ctx.fillStyle = shirtDark; ctx.fillRect(px+5, py+6, 1, 11);
+  ctx.fillRect(px+18, py+6, 1, 11);
+  ctx.fillStyle = shirt; ctx.fillRect(px+6, py+7, 12, 10);
+  ctx.fillStyle = shirtLight; ctx.fillRect(px+7, py+7, 2, 3);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(px+16, py+7, 2, 10);
 
-  // === 西装/马甲/领口 ===
   if (type === 'zengzong') {
-    // 赵总: 黑色西装+白色衬衫+深红领带
-    ctx.fillStyle = '#1a1a2a'; ctx.fillRect(px+4, py+11, 2, 10);
-    ctx.fillRect(px+18, py+11, 2, 10);
-    ctx.fillStyle = '#0a0a14'; ctx.fillRect(px+5, py+11, 1, 10);
-    ctx.fillRect(px+18, py+11, 1, 10);
-    // 衬衫领口
-    ctx.fillStyle = '#fff'; ctx.fillRect(px+9, py+11, 6, 2);
-    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(px+9, py+12, 6, 1);
-    // 领带 (深红色)
-    ctx.fillStyle = '#6a1a2a'; ctx.fillRect(px+11, py+12, 2, 8);
-    ctx.fillStyle = '#aa2a3a'; ctx.fillRect(px+11, py+13, 2, 6);
-    ctx.fillStyle = '#cc3344'; ctx.fillRect(px+11, py+14, 2, 1);
-    // 领带结
-    ctx.fillStyle = '#8a1a2a'; ctx.fillRect(px+10, py+11, 4, 2);
+    ctx.fillStyle = '#1a1a2a'; ctx.fillRect(px+4, py+7, 2, 10);
+    ctx.fillRect(px+18, py+7, 2, 10);
+    ctx.fillStyle = '#0a0a14'; ctx.fillRect(px+5, py+7, 1, 10);
+    ctx.fillRect(px+18, py+7, 1, 10);
+    ctx.fillStyle = '#fff'; ctx.fillRect(px+9, py+7, 6, 2);
+    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(px+9, py+8, 6, 1);
+    ctx.fillStyle = '#6a1a2a'; ctx.fillRect(px+11, py+8, 2, 8);
+    ctx.fillStyle = '#aa2a3a'; ctx.fillRect(px+11, py+9, 2, 6);
+    ctx.fillStyle = '#cc3344'; ctx.fillRect(px+11, py+10, 2, 1);
+    ctx.fillStyle = '#8a1a2a'; ctx.fillRect(px+10, py+7, 4, 2);
   } else if (type === 'xushifu') {
-    // 许师傅: 白衬衫 + 淡蓝马甲 + 红色蝴蝶结 (优雅知性)
-    // 淡蓝马甲外层
-    ctx.fillStyle = '#6a9abc'; ctx.fillRect(px+4, py+11, 2, 10);
-    ctx.fillRect(px+18, py+11, 2, 10);
-    ctx.fillStyle = '#4a7a9c'; ctx.fillRect(px+5, py+11, 1, 10);
-    ctx.fillRect(px+18, py+11, 1, 10);
-    // 白衬衫内搭
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(px+8, py+11, 8, 4);
-    ctx.fillStyle = '#e8e8e8'; ctx.fillRect(px+8, py+12, 8, 1);
-    // 淡蓝马甲主体 (覆盖在衬衫外面，露出领口)
-    ctx.fillStyle = '#a8cce0'; ctx.fillRect(px+7, py+13, 10, 8);
-    ctx.fillStyle = '#88b4d4'; ctx.fillRect(px+7, py+13, 1, 8);
-    ctx.fillRect(px+16, py+13, 1, 8);
-    // 红色蝴蝶结 (领口)
-    ctx.fillStyle = '#d4446a'; ctx.fillRect(px+9, py+12, 6, 1);
-    ctx.fillRect(px+8, py+13, 1, 3); ctx.fillRect(px+15, py+13, 1, 3);
-    ctx.fillRect(px+11, py+13, 2, 3);
-    ctx.fillStyle = '#ff6688'; ctx.fillRect(px+11, py+13, 2, 1);
+    ctx.fillStyle = '#6a9abc'; ctx.fillRect(px+4, py+7, 2, 10);
+    ctx.fillRect(px+18, py+7, 2, 10);
+    ctx.fillStyle = '#4a7a9c'; ctx.fillRect(px+5, py+7, 1, 10);
+    ctx.fillRect(px+18, py+7, 1, 10);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(px+8, py+7, 8, 4);
+    ctx.fillStyle = '#e8e8e8'; ctx.fillRect(px+8, py+8, 8, 1);
+    ctx.fillStyle = '#a8cce0'; ctx.fillRect(px+7, py+9, 10, 8);
+    ctx.fillStyle = '#88b4d4'; ctx.fillRect(px+7, py+9, 1, 8);
+    ctx.fillRect(px+16, py+9, 1, 8);
+    ctx.fillStyle = '#d4446a'; ctx.fillRect(px+9, py+8, 6, 1);
   } else if (type === 'xiaojie') {
-    // 钱知: 粉色马甲 + 白色蕾丝领口 + 红色蝴蝶结
-    // 马甲外侧
-    ctx.fillStyle = '#cc5577'; ctx.fillRect(px+5, py+11, 2, 9);
-    ctx.fillRect(px+17, py+11, 2, 9);
-    // 马甲高光
-    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+6, py+11, 1, 7);
-    ctx.fillRect(px+17, py+11, 1, 7);
-    // 白色内衫领口
-    ctx.fillStyle = '#fff'; ctx.fillRect(px+8, py+11, 8, 2);
-    ctx.fillStyle = '#f0f0f0'; ctx.fillRect(px+8, py+12, 8, 1);
-    // 蕾丝花边
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(px+7, py+11, 1, 1); ctx.fillRect(px+16, py+11, 1, 1);
-    ctx.fillRect(px+6, py+12, 1, 1); ctx.fillRect(px+17, py+12, 1, 1);
-    // 红色蝴蝶结
-    ctx.fillStyle = '#ff3366';
-    ctx.fillRect(px+9, py+12, 6, 1);
-    ctx.fillRect(px+8, py+13, 1, 3);
-    ctx.fillRect(px+15, py+13, 1, 3);
-    ctx.fillRect(px+11, py+13, 2, 3);
-    ctx.fillStyle = '#ff99bb'; ctx.fillRect(px+11, py+13, 2, 1);
+    ctx.fillStyle = '#cc5577'; ctx.fillRect(px+5, py+7, 2, 9);
+    ctx.fillRect(px+17, py+7, 2, 9);
+    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+6, py+7, 1, 7);
+    ctx.fillRect(px+17, py+7, 1, 7);
+    ctx.fillStyle = '#fff'; ctx.fillRect(px+8, py+7, 8, 2);
+    ctx.fillStyle = '#f0f0f0'; ctx.fillRect(px+8, py+8, 8, 1);
+    ctx.fillStyle = '#ff3366'; ctx.fillRect(px+9, py+8, 6, 1);
   }
 
-  // 手臂
-  ctx.fillStyle = shirt; ctx.fillRect(px+3, py+12, 3, 7); ctx.fillRect(px+18, py+12, 3, 7);
-  ctx.fillStyle = shirtDark; ctx.fillRect(px+3, py+18, 3, 1); ctx.fillRect(px+18, py+18, 3, 1);
-  ctx.fillStyle = shirtLight; ctx.fillRect(px+4, py+12, 1, 5); ctx.fillRect(px+19, py+12, 1, 5);
-  // 手
-  ctx.fillStyle = skin; ctx.fillRect(px+3, py+19, 3, 3); ctx.fillRect(px+18, py+19, 3, 3);
-  ctx.fillStyle = skinShade; ctx.fillRect(px+3, py+21, 3, 1); ctx.fillRect(px+18, py+21, 3, 1);
-
-  // 脖子
-  ctx.fillStyle = skin; ctx.fillRect(px+10, py+9, 4, 2);
-  ctx.fillStyle = skinShade; ctx.fillRect(px+10, py+10, 4, 1);
-
-  // === 头部基础 (根据脸型调整) ===
-  const faceW = (npc.faceStyle === 'square') ? 10 : (npc.faceStyle === 'long' ? 9 : 10);
-  const faceX = (npc.faceStyle === 'long') ? 7 : 7;
-  const faceY = 4;
-  ctx.fillStyle = skin; ctx.fillRect(faceX, py+faceY, faceW, 6);
-  ctx.fillStyle = skinLight; ctx.fillRect(faceX+1, py+faceY+1, 3, 2);
-  ctx.fillStyle = skinShade; ctx.fillRect(faceX+faceW-2, py+faceY+4, 2, 2);
-  ctx.fillRect(faceX+1, py+faceY+5, faceW-2, 1);
-
-  // === 头发 (按角色类型差异化) ===
-  if (type === 'zengzong') {
-    // 赵总: 白发背头 - 往后梳，两侧白发明显
-    ctx.fillStyle = '#bbbbbb';
-    ctx.fillRect(px+6, py+3, 12, 2);
-    ctx.fillRect(px+5, py+4, 1, 5); ctx.fillRect(px+18, py+4, 1, 5);
-    ctx.fillRect(px+6, py+7, 1, 2); ctx.fillRect(px+17, py+7, 1, 2);
-    // 白发高光
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(px+7, py+2, 10, 1);
-    ctx.fillRect(px+8, py+3, 8, 1);
-    // 侧边白发鬓角
-    ctx.fillStyle = '#dddddd';
-    ctx.fillRect(px+6, py+5, 1, 3); ctx.fillRect(px+17, py+5, 1, 3);
-    // 黑发根
-    ctx.fillStyle = '#999999';
-    ctx.fillRect(px+7, py+4, 10, 1);
-  } else if (type === 'xushifu') {
-    // 许师傅: 深棕高马尾 + 空气刘海 + 红色发带 (马尾美女)
-    // 后发层 (包住后脑勺)
-    ctx.fillStyle = '#2a1808';
-    ctx.fillRect(px+6, py+3, 12, 3);
-    ctx.fillRect(px+6, py+5, 1, 10); ctx.fillRect(px+17, py+5, 1, 10);
-    ctx.fillRect(px+6, py+14, 12, 2);
-    // 主发层
-    ctx.fillStyle = '#3a2410';
-    ctx.fillRect(px+7, py+3, 10, 3);
-    ctx.fillRect(px+8, py+4, 8, 1);
-    ctx.fillRect(px+10, py+2, 6, 1);
-    // 头顶高光
-    ctx.fillStyle = '#5a3a1a';
-    ctx.fillRect(px+10, py+2, 4, 1);
-    ctx.fillRect(px+8, py+3, 6, 1);
-    // 空气刘海 (中间短两边稍长，露一点额头)
-    ctx.fillStyle = '#3a2410';
-    ctx.fillRect(px+7, py+5, 10, 2);
-    ctx.fillStyle = '#2a1808';
-    ctx.fillRect(px+7, py+6, 10, 1);
-    // 刘海碎发 (不规则)
-    ctx.fillStyle = '#3a2410';
-    ctx.fillRect(px+8, py+7, 1, 2); ctx.fillRect(px+14, py+7, 1, 2);
-    ctx.fillRect(px+11, py+5, 2, 1); // 中间分缝
-    // 侧面鬓角 (自然垂落)
-    ctx.fillStyle = '#2a1808';
-    ctx.fillRect(px+6, py+7, 2, 8);
-    ctx.fillRect(px+16, py+7, 2, 8);
-    ctx.fillStyle = '#3a2410';
-    ctx.fillRect(px+7, py+7, 1, 6);
-    ctx.fillRect(px+17, py+7, 1, 6);
-    // 红色发带 (头顶扎马尾处)
-    ctx.fillStyle = '#d4446a';
-    ctx.fillRect(px+15, py+3, 3, 1);
-    ctx.fillRect(px+16, py+2, 1, 1); ctx.fillRect(px+17, py+3, 1, 1);
-    // 马尾辫 (后面垂下来, 从头部右后方垂到背部)
-    ctx.fillStyle = '#2a1808';
-    ctx.fillRect(px+17, py+8, 3, 7);
-    ctx.fillStyle = '#3a2410';
-    ctx.fillRect(px+18, py+10, 2, 5);
-    ctx.fillRect(px+19, py+12, 1, 4);
-    // 马尾高光
-    ctx.fillStyle = '#5a3a1a';
-    ctx.fillRect(px+17, py+9, 1, 4);
-    ctx.fillRect(px+18, py+11, 1, 3);
-    // 红色发带末端 (小蝴蝶结)
-    ctx.fillStyle = '#d4446a';
-    ctx.fillRect(px+19, py+6, 2, 2);
-    ctx.fillRect(px+20, py+5, 1, 1);
-  } else if (type === 'xiaojie') {
-    // 钱知: 深紫色头发扎马尾 + 红色发夹 (活泼感)
-    // 后发层
-    ctx.fillStyle = '#1a0a2a';
-    ctx.fillRect(px+5, py+2, 1, 16); ctx.fillRect(px+18, py+2, 1, 16);
-    ctx.fillRect(px+5, py+18, 2, 2); ctx.fillRect(px+17, py+18, 2, 2);
-    // 主发层
-    ctx.fillStyle = '#2a1a3a';
-    ctx.fillRect(px+6, py+3, 12, 3);
-    ctx.fillRect(px+7, py+6, 10, 2);
-    // 侧发延伸到肩
-    ctx.fillRect(px+5, py+8, 2, 10); ctx.fillRect(px+17, py+8, 2, 10);
-    // 马尾辫 (后面垂着)
-    ctx.fillRect(px+17, py+9, 2, 5);
-    ctx.fillStyle = '#3a2a4a';
-    ctx.fillRect(px+18, py+14, 1, 4);
-    // 高光
-    ctx.fillStyle = '#4a3a5a';
-    ctx.fillRect(px+7, py+3, 10, 1);
-    ctx.fillRect(px+8, py+2, 8, 1);
-    ctx.fillRect(px+6, py+9, 1, 8); ctx.fillRect(px+17, py+9, 1, 8);
-    // 红色发夹 (活泼的标志)
-    ctx.fillStyle = '#ff3366';
-    ctx.fillRect(px+15, py+3, 3, 1);
-    ctx.fillRect(px+15, py+4, 1, 2); ctx.fillRect(px+17, py+4, 1, 2);
-    ctx.fillStyle = '#ff99bb'; ctx.fillRect(px+15, py+3, 2, 1);
-    // 齐刘海
-    ctx.fillStyle = '#2a1a3a';
-    ctx.fillRect(px+7, py+4, 10, 2);
-    ctx.fillStyle = '#1a0a2a';
-    ctx.fillRect(px+7, py+5, 10, 1);
-    // 刘海碎发
-    ctx.fillStyle = '#2a1a3a';
-    ctx.fillRect(px+9, py+6, 1, 2); ctx.fillRect(px+14, py+6, 1, 2);
-  } else {
-    // 普通NPC
-    const hairColor = npc.hairColor || '#2a1a0a';
-    ctx.fillStyle = hairColor;
-    ctx.fillRect(px+7, py+3, 10, 3);
-    ctx.fillRect(px+6, py+5, 1, 3); ctx.fillRect(px+18, py+5, 1, 3);
-    ctx.fillStyle = npc.hairHighlight || '#5a3a1a';
-    ctx.fillRect(px+8, py+2, 8, 1);
-  }
-
-
-
-  // 赵总加眼袋
-  if (type === 'zengzong') {
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.fillRect(px+9, py+9, 2, 1); ctx.fillRect(px+13, py+9, 2, 1);
-  }
-  // (移除许师傅眼下阴影 - 温柔版不需要)
-
-
-
-  // 嘴 - 每种角色不同表情
-  if (type === 'xiaojie') {
-    // 活泼笑容
-    ctx.fillStyle = '#c84a6a';
-    ctx.fillRect(px+10, py+11, 4, 1);
-    ctx.fillRect(px+10, py+12, 1, 1); ctx.fillRect(px+13, py+12, 1, 1);
-    // 小舌头
-    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+11, py+12, 2, 1);
-  } else if (type === 'xushifu') {
-    // 温柔的微笑 (粉色唇)
-    ctx.fillStyle = '#d45a6a';
-    ctx.fillRect(px+10, py+11, 4, 1);
-    ctx.fillRect(px+11, py+12, 2, 1);
-    ctx.fillStyle = '#ff8899';
-    ctx.fillRect(px+11, py+11, 2, 1);
-    // 嘴角上扬
-    ctx.fillStyle = '#d45a6a';
-    ctx.fillRect(px+10, py+10, 1, 1);
-    ctx.fillRect(px+13, py+10, 1, 1);
-  } else if (type === 'zengzong') {
-    // 赵总: 威严紧抿的嘴
-    ctx.fillStyle = '#7a4a2a';
-    ctx.fillRect(px+10, py+11, 4, 1);
-    ctx.fillStyle = '#5a2a0a';
-    ctx.fillRect(px+11, py+12, 2, 1);
-  } else {
-    ctx.fillStyle = '#c88a5a'; ctx.fillRect(px+11, py+11, 2, 1);
-  }
-
-
-  // === 胸牌 ===
-  if (type === 'zengzong') {
-    ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+7, py+16, 5, 3);
-    ctx.fillStyle = '#6a3f00'; ctx.fillRect(px+7, py+16, 5, 1);
-    ctx.fillRect(px+8, py+18, 3, 1);
-  } else if (type === 'xiaojie') {
-    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+14, py+15, 5, 4);
-    ctx.fillStyle = '#fff'; ctx.fillRect(px+15, py+16, 3, 1); ctx.fillRect(px+15, py+18, 3, 1);
-  } else if (type === 'xushifu') {
-    ctx.fillStyle = '#a8cce0'; ctx.fillRect(px+14, py+15, 5, 4);
-    ctx.fillStyle = '#d4446a'; ctx.fillRect(px+14, py+15, 5, 1);
-    ctx.fillRect(px+15, py+17, 3, 1);
-  }
+  ctx.fillStyle = shirt; ctx.fillRect(px+3, py+8, 3, 7); ctx.fillRect(px+18, py+8, 3, 7);
+  ctx.fillStyle = shirtDark; ctx.fillRect(px+3, py+14, 3, 1); ctx.fillRect(px+18, py+14, 3, 1);
+  ctx.fillStyle = shirtLight; ctx.fillRect(px+4, py+8, 1, 5); ctx.fillRect(px+19, py+8, 1, 5);
+  ctx.fillStyle = skin; ctx.fillRect(px+3, py+15, 3, 3); ctx.fillRect(px+18, py+15, 3, 3);
+  ctx.fillStyle = skinShade; ctx.fillRect(px+3, py+17, 3, 1); ctx.fillRect(px+18, py+17, 3, 1);
 };
 
-// ==================== 交互 ====================
+// ==================== 交互 (完全保留) ====================
 GAME.getInteractable = function() {
   const p = GAME.player;
   const tx = Math.floor(p.x/GAME.TILE), ty = Math.floor(p.y/GAME.TILE);
@@ -1111,92 +786,13 @@ GAME.getInteractable = function() {
     if (x<0||y<0||x>=GAME.MAP_W||y>=GAME.MAP_H) continue;
     const t = GAME.map[y][x];
     if ([T.PHONE,T.COMPUTER,T.FAX,T.CLOCK,T.FILE_PILE,T.PRINTER,
-         T.WATER_COOLER,T.DOOR,T.COFFEE].includes(t))
+         T.WATER_COOLER,T.DOOR,T.COFFEE,T.LOCKER].includes(t))
       return { type:t, x, y };
   }
   return null;
 };
 
-// ==================== 初始化 ====================
-GAME.init = function() {
-  GAME.map = GAME.generateMap();
-  GAME.player = {
-    x: 5*GAME.TILE+GAME.TILE/2, y: 14*GAME.TILE+GAME.TILE/2,
-    facing: 'down', frame: 0, frameTimer: 0, speed: 1.4,
-    hp: 100, maxHp: 100, tasksDone: 0,
-    collideRadius: 7
-  };
-  GAME.lastMoveX = GAME.player.x; GAME.lastMoveY = GAME.player.y;
-  GAME.spawnNPCs();
-  GAME.generateInitialTasks();
-  GAME.setupAudio();
-  GAME.bindInput();
-
-  // 初始化好感度
-  GAME.affection = {
-    xiaojie: 10,
-    receptionist: 20,
-    zengzong: 15,
-    xushifu: 15,
-    coworker: 10
-  };
-  GAME.affectionEventFired = {};
-};
-
-GAME.spawnNPCs = function() {
-  const c = GAME.C;
-  // 角色唯一标识: type = xiaojie / xushifu / zengzong / leader / receptionist / coworker
-  GAME.npcs = [
-    { x:6*GAME.TILE+8, y:5*GAME.TILE+8, facing:'up', frame:0, name:'前台小美', role:'receptionist', type:'receptionist',
-      color:c.n1, colorDark:c.n1_dark, colorLight:c.n1_light, hairColor:'#4a2a1a', hairHighlight:'#6a4a3a',
-      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', tx:6*GAME.TILE+8, ty:5*GAME.TILE+8, mt:0 },
-    // 赵总 - CEO, 白发背头, 名牌西装, 金丝眼镜, 烟斗
-    { x:(GAME.MAP_W-9)*GAME.TILE+8, y:6*GAME.TILE+8, facing:'down', frame:0, name:'赵总', role:'ceo', type:'zengzong',
-      color:'#2a2a3a', colorDark:'#1a1a28', colorLight:'#4a4a5a', hairColor:'#dddddd', hairHighlight:'#ffffff',
-      eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'gold', faceStyle:'long', hasPipe:true,
-      tx:(GAME.MAP_W-8)*GAME.TILE+8, ty:10*GAME.TILE+8, mt:0 },
-    // 钱知 - 坐在左排1工位面对电脑
-    { x:12*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'钱知', role:'mentor', type:'xiaojie', sit:true,
-      color:c.xj, colorDark:c.xj_dark, colorLight:c.xj_light, hairColor:'#2a1a3a', hairHighlight:'#4a3a5a',
-      eyeColor:'#5a3a2a', hasGlasses:true, glassesStyle:'silver', faceStyle:'round', hasRibbon:true,
-      tx:12*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0 },
-    // 许师傅 - 马尾美女前辈
-    { x:12*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'许师傅', role:'senior', type:'xushifu',
-      color:'#f4f4f4', colorDark:'#e0e0e8', colorLight:'#ffffff', hairColor:'#3a2410', hairHighlight:'#6a4a2a',
-      eyeColor:'#3a2418', hasGlasses:true, glassesStyle:'silver', faceStyle:'round',
-      homeX:12*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:12*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' },
-    // 同事们：都移除 sit:true，让 updateNPCs 控制行为
-    { x:12*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'小张', role:'coworker', type:'coworker',
-      color:c.n1, colorDark:c.n1_dark, colorLight:c.n1_light, hairColor:'#2a1a0a', hairHighlight:'#4a2a1a',
-      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round',
-      homeX:12*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:12*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' },
-    { x:25*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'老赵', role:'coworker', type:'coworker',
-      color:c.n3, colorDark:c.n3_dark, colorLight:c.n3_light, hairColor:'#4a2a1a', hairHighlight:'#6a4a3a',
-      eyeColor:'#3a2a1a', hasGlasses:true, glassesStyle:'square', faceStyle:'round',
-      homeX:25*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:25*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' },
-    { x:25*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'小林', role:'coworker', type:'coworker',
-      color:c.n2, colorDark:c.n2_dark, colorLight:c.n2_light, hairColor:'#1a0a0a', hairHighlight:'#3a1a1a',
-      eyeColor:'#1a0a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round',
-      homeX:25*GAME.TILE+8, homeY:12*GAME.TILE+8, tx:25*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0, state:'working' },
-    { x:25*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'陈哥', role:'coworker', type:'coworker',
-      color:c.n4, colorDark:c.n4_dark, colorLight:c.n4_light, hairColor:'#3a2a1a', hairHighlight:'#5a4a2a',
-      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', hasStubble:true,
-      homeX:25*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:25*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' }
-  ];
-};
-
-GAME.generateInitialTasks = function() {
-  GAME.taskList = [
-    { id: GAME.taskIdCounter++, text: '🖥️ 打开电脑处理文件', done: false, type: 'computer', hint: '走到电脑前按 E' },
-    { id: GAME.taskIdCounter++, text: '📞 打一个客户回访电话', done: false, type: 'phone', hint: '走到电话前按 E' },
-    { id: GAME.taskIdCounter++, text: '📠 接收重要传真', done: false, type: 'fax', hint: '走到传真机前按 E' },
-    { id: GAME.taskIdCounter++, text: '💬 和钱知打个招呼', done: false, type: 'xiaojie', hint: '找到钱知按 E 交谈' },
-    { id: GAME.taskIdCounter++, text: '📋 向许师傅请教', done: false, type: 'xushifu', hint: '找到许师傅按 E' },
-    { id: GAME.taskIdCounter++, text: '☕ 去茶水间倒杯水', done: false, type: 'water', hint: '走到饮水机旁按 E' }
-  ];
-};
-
-// ==================== 音频 ====================
+// ==================== 音频 (完全保留) ====================
 GAME.setupAudio = function() {
   try {
     GAME.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1269,52 +865,283 @@ GAME.stopMusic = function() {
   if (GAME.musicTimer) { clearInterval(GAME.musicTimer); GAME.musicTimer = null; }
 };
 
-// ==================== 输入 ====================
-GAME.keys = {};
-GAME.bindInput = function() {
-  if ('ontouchstart' in window || navigator.maxTouchPoints > 0)
-    document.body.classList.add('is-touch');
+// ==================== v4.0 初始化 (重写) ====================
+GAME.init = function() {
+  GAME.map = GAME.generateMap();
+  GAME._npcCache = null;
 
-  window.addEventListener('keydown', e => {
-    GAME.keys[e.key.toLowerCase()] = true;
-    if (e.key === 'Escape') {
-      if (GAME.inMiniGame) GAME.closeMiniGame();
-      if (GAME.inDialog) GAME.closeDialog();
-    }
-    if (e.key.toLowerCase() === 'e') GAME.interact();
-  });
-  window.addEventListener('keyup', e => { GAME.keys[e.key.toLowerCase()] = false; });
+  const diff = {
+    easy:   { hp:120, st:120, stDrain:0.35, eventDrain:0.7, name:'休闲摸鱼模式' },
+    normal: { hp:100, st:100, stDrain:0.5,  eventDrain:1.0, name:'标准入职模式' },
+    hard:   { hp:80,  st:80,  stDrain:0.85, eventDrain:1.5, name:'卷王地狱模式' }
+  }[(window._selectedDiff) || GAME.difficulty || 'normal'];
+  GAME.difficulty = window._selectedDiff || GAME.difficulty || 'normal';
 
-  // 手机虚拟按键绑定
-  document.querySelectorAll('#mobileControls button').forEach(btn => {
-    const key = btn.dataset.key;
-    const press = ev => {
-      ev.preventDefault();
-      if (key === 'e') GAME.interact();
-      else if (key === 'escape') {
-        if (GAME.inMiniGame) GAME.closeMiniGame();
-        if (GAME.inDialog) GAME.closeDialog();
-      }
-      else GAME.keys[key] = true;
+  let baseHp = diff.hp;
+  let baseSt = diff.st;
+  if (GAME.careerLevel >= 2) { baseHp += 20; baseSt += 20; GAME.playerTitle = '组长'; }
+  else if (GAME.careerLevel >= 1) { baseHp += 10; baseSt += 10; GAME.playerTitle = '专员'; }
+  else { GAME.playerTitle = '实习生'; }
+
+  GAME.maxHp = GAME.hp = baseHp;
+  GAME.maxStamina = GAME.stamina = baseSt;
+  GAME._stDrainRate = diff.stDrain;
+  GAME._eventDamageMul = diff.eventDrain;
+  GAME.speedMul = 1;
+  GAME.currentPeriod = 'morning';
+  GAME.pendingEnding = null;
+  GAME.lowHpWarnTimer = 0;
+  GAME.eventCooldown = 0;
+  GAME.printerBroken = false;
+  GAME.urgentTasks = [];
+  GAME.taskDeadlines = {};
+  GAME.activeTask = null;
+  GAME.activeTaskGlowTimer = 0;
+  GAME.inventory = GAME.inventory || [];
+  GAME.playerTitle = GAME.playerTitle;
+
+  GAME.player = {
+    x: 5*GAME.TILE+GAME.TILE/2, y: 14*GAME.TILE+GAME.TILE/2,
+    facing: 'down', frame: 0, frameTimer: 0, speed: 1.4,
+    hp: GAME.hp, maxHp: GAME.maxHp, tasksDone: 0,
+    collideRadius: 7,
+    stamina: GAME.stamina, maxStamina: GAME.maxStamina
+  };
+  GAME.lastMoveX = GAME.player.x; GAME.lastMoveY = GAME.player.y;
+  GAME.spawnNPCs();
+  GAME.generateDailyTasks(GAME.day);
+  GAME.setupAudio();
+  GAME.bindInput();
+
+  GAME.affection = GAME.affection || {
+    xiaojie: 10, receptionist: 20, zengzong: 15,
+    xushifu: 15, coworker: 10,
+    wangjie: 15, xiaoxu: 15, xiaocang: 15, xiaopang: 15
+  };
+  GAME.affectionEventFired = GAME.affectionEventFired || {};
+};
+
+// ==================== NPC生成 (扩展新增同事) ====================
+GAME.spawnNPCs = function() {
+  const c = GAME.C;
+  GAME.npcs = [
+    { x:6*GAME.TILE+8, y:5*GAME.TILE+8, facing:'up', frame:0, name:'前台小美', role:'receptionist', type:'receptionist',
+      color:c.n1, colorDark:c.n1_dark, colorLight:c.n1_light, hairColor:'#4a2a1a', hairHighlight:'#6a4a3a',
+      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', tx:6*GAME.TILE+8, ty:5*GAME.TILE+8, mt:0 },
+    { x:(GAME.MAP_W-9)*GAME.TILE+8, y:6*GAME.TILE+8, facing:'down', frame:0, name:'赵总', role:'ceo', type:'zengzong',
+      color:'#2a2a3a', colorDark:'#1a1a28', colorLight:'#4a4a5a', hairColor:'#dddddd', hairHighlight:'#ffffff',
+      eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'gold', faceStyle:'long', hasPipe:true,
+      tx:(GAME.MAP_W-8)*GAME.TILE+8, ty:10*GAME.TILE+8, mt:0 },
+    { x:12*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'钱知', role:'mentor', type:'xiaojie', sit:true,
+      color:c.xj, colorDark:c.xj_dark, colorLight:c.xj_light, hairColor:'#2a1a3a', hairHighlight:'#4a3a5a',
+      eyeColor:'#5a3a2a', hasGlasses:true, glassesStyle:'silver', faceStyle:'round', hasRibbon:true,
+      tx:12*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0 },
+    { x:12*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'许师傅', role:'senior', type:'xushifu',
+      color:'#f4f4f4', colorDark:'#e0e0e8', colorLight:'#ffffff', hairColor:'#3a2410', hairHighlight:'#6a4a2a',
+      eyeColor:'#3a2418', hasGlasses:true, glassesStyle:'silver', faceStyle:'round',
+      homeX:12*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:12*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' },
+    { x:12*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'小张', role:'coworker', type:'coworker',
+      color:c.n1, colorDark:c.n1_dark, colorLight:c.n1_light, hairColor:'#2a1a0a', hairHighlight:'#4a2a1a',
+      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round',
+      homeX:12*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:12*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'老赵', role:'coworker', type:'coworker',
+      color:c.n3, colorDark:c.n3_dark, colorLight:c.n3_light, hairColor:'#4a2a1a', hairHighlight:'#6a4a3a',
+      eyeColor:'#3a2a1a', hasGlasses:true, glassesStyle:'square', faceStyle:'round',
+      homeX:25*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:25*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'小林', role:'coworker', type:'coworker',
+      color:c.n2, colorDark:c.n2_dark, colorLight:c.n2_light, hairColor:'#1a0a0a', hairHighlight:'#3a1a1a',
+      eyeColor:'#1a0a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round',
+      homeX:25*GAME.TILE+8, homeY:12*GAME.TILE+8, tx:25*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'陈哥', role:'coworker', type:'coworker',
+      color:c.n4, colorDark:c.n4_dark, colorLight:c.n4_light, hairColor:'#3a2a1a', hairHighlight:'#5a4a2a',
+      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', hasStubble:true,
+      homeX:25*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:25*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:5*GAME.TILE+8, facing:'up', frame:0, name:'王姐', role:'leader', type:'wangjie',
+      color:'#aa4a5a', colorDark:'#772a3a', colorLight:'#cc6a7a', hairColor:'#3a2410',
+      eyeColor:'#3a2418', hasGlasses:true, glassesStyle:'square', faceStyle:'long',
+      homeX:25*GAME.TILE+8, homeY:5*GAME.TILE+8, tx:25*GAME.TILE+8, ty:5*GAME.TILE+8, mt:0, state:'working' },
+    { x:6*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'小许', role:'friendly', type:'xiaoxu',
+      color:'#c0b090', colorDark:'#908070', colorLight:'#e0d0b0', hairColor:'#5a4838',
+      eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'gold', faceStyle:'round',
+      homeX:6*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:6*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' },
+    { x:18*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'小苍', role:'sloppy', type:'xiaocang',
+      color:'#7a7a5a', colorDark:'#5a5a3a', colorLight:'#9a9a7a', hairColor:'#1a0a0a',
+      eyeColor:'#1a0a0a', hasGlasses:true, glassesStyle:'thick', faceStyle:'round',
+      homeX:18*GAME.TILE+8, homeY:12*GAME.TILE+8, tx:18*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0, state:'working' },
+    { x:18*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'小胖', role:'jelly', type:'xiaopang',
+      color:'#cc8866', colorDark:'#aa6644', colorLight:'#eeaa88', hairColor:'#2a1a0a',
+      eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', hasPipe:false,
+      homeX:18*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:18*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' }
+  ];
+};
+
+// ==================== v4.0 任务系统 ====================
+GAME.generateDailyTasks = function(day) {
+  GAME.taskList = [];
+  GAME.taskDeadlines = {};
+  GAME.taskCompletedIds = new Set();
+  GAME.taskIdCounter = 0;
+
+  const baseTasks = [
+    { type:'computer', text:'🖥️ 处理今日文件', hint:'走到电脑前按 E', baseDeadline: 240 },
+    { type:'phone',    text:'📞 客户回访电话',   hint:'走到电话前按 E', baseDeadline: 220 },
+    { type:'fax',      text:'📠 接收重要传真',   hint:'走到传真机前按 E', baseDeadline: 260 },
+    { type:'water',    text:'💧 去饮水机倒水',   hint:'走到饮水机旁按 E', baseDeadline: 300 },
+    { type:'coffee',   text:'☕ 冲一杯咖啡',     hint:'走到咖啡杯旁按 E', baseDeadline: 280 }
+  ];
+
+  const dayBonus = Math.min(day - 1, 4) * 0.8;
+
+  let normalCount = 3 + Math.min(day, 2);
+  let urgentCount = day >= 2 ? Math.min(day - 1, 2) : 0;
+  if (GAME.difficulty === 'hard') { normalCount++; urgentCount++; }
+  if (GAME.difficulty === 'easy') { normalCount = Math.max(2, normalCount - 1); }
+
+  const shuffled = baseTasks.sort(() => Math.random() - 0.5);
+
+  for (let i = 0; i < normalCount && i < shuffled.length; i++) {
+    const t = shuffled[i];
+    const deadlineSeconds = Math.max(120, Math.floor(t.baseDeadline * (1 - dayBonus * 0.1)));
+    const task = {
+      id: GAME.taskIdCounter++,
+      text: t.text, type: t.type, hint: t.hint,
+      priority: 'normal',
+      done: false,
+      deadline: GAME.gameTime + deadlineSeconds,
+      originalDeadline: deadlineSeconds
     };
-    const release = ev => { ev.preventDefault(); GAME.keys[key] = false; };
-    btn.addEventListener('touchstart', press, { passive: false });
-    btn.addEventListener('touchend', release, { passive: false });
-    btn.addEventListener('touchcancel', release, { passive: false });
-    btn.addEventListener('mousedown', press);
-    btn.addEventListener('mouseup', release);
-    btn.addEventListener('mouseleave', release);
-  });
+    GAME.taskList.push(task);
+    GAME.taskDeadlines[task.id] = task.deadline;
+  }
+
+  const urgentPool = [
+    { type:'computer', text:'🔥 紧急!处理BUG修复',   hint:'电脑!快!',    dl: 180 },
+    { type:'phone',    text:'🔥 紧急!投诉电话',     hint:'电话!快!',    dl: 160 },
+    { type:'fax',      text:'🔥 紧急!合同传真',     hint:'传真机!快!',  dl: 200 }
+  ];
+  for (let i = 0; i < urgentCount; i++) {
+    const u = urgentPool[i % urgentPool.length];
+    const task = {
+      id: GAME.taskIdCounter++,
+      text: u.text, type: u.type, hint: u.hint,
+      priority: 'urgent',
+      done: false,
+      deadline: GAME.gameTime + u.dl,
+      originalDeadline: u.dl
+    };
+    GAME.taskList.push(task);
+    GAME.taskDeadlines[task.id] = task.deadline;
+    GAME.urgentTasks.push(task.id);
+  }
+
+  GAME.activeTask = GAME.taskList.find(t => !t.done) || null;
 };
 
-GAME.closeMiniGame = function() {
-  const panel = document.getElementById('taskMiniGame');
-  panel.style.display = 'none';
-  panel.innerHTML = '';
-  GAME.inMiniGame = false;
+GAME.markTaskDone = function(type) {
+  const task = GAME.taskList.find(t => !t.done && t.type === type);
+  if (task) {
+    task.done = true;
+    GAME.taskCompletedIds.add(task.id);
+    delete GAME.taskDeadlines[task.id];
+    GAME.player.tasksDone++;
+    const stRecover = 5 + Math.floor(Math.random()*5);
+    const hpRecover = 3 + Math.floor(Math.random()*3);
+    GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + stRecover);
+    GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + hpRecover);
+    let msg = `✅ 任务完成! +${hpRecover}HP +${stRecover}精力`;
+    if (task.priority === 'urgent') msg += ' 紧急任务双倍奖励!';
+    GAME.pushToast(msg, 'success');
+    GAME.playSFX('success');
+    GAME.activeTask = GAME.taskList.find(t => !t.done) || null;
+    return true;
+  }
+  return false;
 };
 
-// ==================== 交互 ====================
+GAME.checkTaskDeadlines = function() {
+  const now = GAME.gameTime;
+  for (const task of GAME.taskList) {
+    if (task.done) continue;
+    if (GAME.taskDeadlines[task.id] !== undefined && now >= GAME.taskDeadlines[task.id]) {
+      task.done = true;
+      delete GAME.taskDeadlines[task.id];
+      let penalty = task.priority === 'urgent' ? 12 : 6;
+      penalty *= GAME._eventDamageMul;
+      GAME.stamina = Math.max(0, GAME.stamina - penalty);
+      GAME.player.hp -= penalty;
+      GAME.pushToast(`⏰ 任务超时! ${task.text} (-${Math.floor(penalty)})`, 'fail');
+      GAME.playSFX('fail');
+      if (task.priority === 'urgent') {
+        GAME.addAffection('zengzong', -5);
+        GAME.pushToast('💢 紧急任务超时!赵总好感-5', 'fail');
+      }
+    }
+  }
+  GAME.activeTask = GAME.taskList.find(t => !t.done) || null;
+};
+
+// ==================== v4.0 储物柜 & 物品系统 ====================
+GAME.LOCKER_ITEMS = [
+  { id:'sticky_note', name:'便利贴', emoji:'📝', desc:'下次紧急任务自动完成一个' },
+  { id:'headphones',  name:'降噪耳机', emoji:'🎧', desc:'赵总巡视对你的检测范围-50%' },
+  { id:'coffee_voucher', name:'咖啡券', emoji:'☕', desc:'使用后+50精力' },
+  { id:'amulet',      name:'免责护身符', emoji:'🛡️', desc:'抵挡一次大损失' },
+  { id:'chocolate',   name:'巧克力', emoji:'🍫', desc:'+20HP +10精力' },
+  { id:'energy_drink', name:'能量饮料', emoji:'🥤', desc:'+35精力 +5HP' }
+];
+
+GAME.openLocker = function() {
+  const item = GAME.LOCKER_ITEMS[Math.floor(Math.random() * GAME.LOCKER_ITEMS.length)];
+  GAME.inventory.push({...item});
+  GAME.pushToast(`📦 储物柜里发现了 ${item.emoji} ${item.name}!  按 Q 使用`, 'success');
+  GAME.playSFX('success');
+};
+
+GAME.useInventoryItem = function() {
+  if (GAME.inventory.length === 0) {
+    GAME.pushToast('🎒 背包是空的', 'warning');
+    return;
+  }
+  const item = GAME.inventory.shift();
+  switch(item.id) {
+    case 'coffee_voucher':
+      GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 50);
+      GAME.pushToast(`${item.emoji} 使用了${item.name}! +50精力`, 'success'); break;
+    case 'chocolate':
+      GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 20);
+      GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 10);
+      GAME.pushToast(`${item.emoji} 使用了${item.name}! +20HP +10精力`, 'success'); break;
+    case 'energy_drink':
+      GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 35);
+      GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 5);
+      GAME.pushToast(`${item.emoji} 使用了${item.name}! +35精力`, 'success'); break;
+    case 'amulet':
+      GAME._hasAmulet = true;
+      GAME.pushToast(`${item.emoji} 免责护身符已装备! 下次大损失时自动生效`, 'success'); break;
+    case 'headphones':
+      GAME._hasHeadphones = true;
+      GAME.pushToast(`${item.emoji} 降噪耳机已戴上! 赵总巡视更难发现你`, 'success'); break;
+    case 'sticky_note': {
+      const urgent = GAME.taskList.find(t => !t.done && t.priority === 'urgent');
+      if (urgent) {
+        urgent.done = true;
+        delete GAME.taskDeadlines[urgent.id];
+        GAME.player.tasksDone++;
+        GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 8);
+        GAME.pushToast(`${item.emoji} 便利贴搞定了紧急任务!`, 'success');
+      } else {
+        GAME.pushToast(`${item.emoji} 暂时没有紧急任务,便利贴先留着`, 'warning');
+        GAME.inventory.unshift(item);
+        return;
+      }
+      break;
+    }
+  }
+  GAME.playSFX('success');
+  GAME.activeTask = GAME.taskList.find(t => !t.done) || null;
+};
+
+// ==================== v4.0 交互系统 (重写) ====================
 GAME.interact = function() {
   if (GAME.inDialog || GAME.inMiniGame) return;
   const info = GAME.getInteractable();
@@ -1324,7 +1151,6 @@ GAME.interact = function() {
     const d2 = dx*dx + dy*dy;
     if (d2 < 2025 && d2 < closestD) { closestNPC = npc; closestD = d2; }
   }
-  // 电脑等可交互物品优先，除非NPC非常近（< 25px）
   if (info && closestD > 625) {
     GAME.handleItem(info);
   } else if (closestNPC) {
@@ -1337,33 +1163,48 @@ GAME.interact = function() {
 GAME.handleItem = function(info) {
   const T = GAME.T;
   switch(info.type) {
-    case T.PHONE: GAME.startPhoneTask(); GAME.markTaskType('phone'); break;
-    case T.COMPUTER: GAME.startComputerTask(); GAME.markTaskType('computer'); break;
-    case T.FAX: GAME.startFaxTask(); GAME.markTaskType('fax'); break;
+    case T.PHONE: GAME.startPhoneTask(); GAME.markTaskDone('phone'); break;
+    case T.COMPUTER: GAME.startComputerTask(); GAME.markTaskDone('computer'); break;
+    case T.FAX: GAME.startFaxTask(); GAME.markTaskDone('fax'); break;
     case T.WATER_COOLER: {
       const gain = 12 + Math.floor(Math.random()*8);
       GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + gain);
-      GAME.markTaskType('water');
+      GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 8);
+      GAME.markTaskDone('water');
       GAME.playSFX('success');
-      GAME.pushToast(`💧 倒了杯水！+${gain} HP`, 'success');
+      GAME.pushToast(`💧 倒了杯水! +${gain} HP +8 精力`, 'success');
       break;
     }
-    case T.DOOR: GAME.pushToast('🚪 门...上班时间不能随便出门哦~', 'warning'); break;
     case T.COFFEE: {
       const gain = 6 + Math.floor(Math.random()*4);
       GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + gain);
+      GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 15);
+      GAME.markTaskDone('coffee');
       GAME.playSFX('success');
-      GAME.pushToast(`☕ 冲了杯咖啡！+${gain} HP`, 'success');
+      GAME.pushToast(`☕ 冲了杯咖啡! +${gain} HP +15 精力`, 'success');
       break;
     }
-    case T.FILE_PILE: GAME.pushToast('文件堆...先别碰了', 'warning'); break;
+    case T.DOOR: {
+      const mins = GAME.gameTime;
+      if (mins >= 18*60 - 5) {
+        GAME.handleClockOut();
+      } else if (mins >= 17*60 + 55) {
+        GAME.handleClockOut();
+      } else {
+        GAME.pushToast('🚪 还没到下班时间呢! 再坚持一会~', 'warning');
+      }
+      break;
+    }
     case T.CLOCK: GAME.pushToast('现在是 ' + GAME.getDisplayTime(), 'success'); break;
+    case T.LOCKER: GAME.openLocker(); break;
+    case T.FILE_PILE: GAME.pushToast('文件堆...先别碰了', 'warning'); break;
     case T.PRINTER: {
       if (GAME.printerBroken) {
         GAME.printerBroken = false;
         GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 8);
+        GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 5);
         GAME.playSFX('success');
-        GAME.pushToast('🔧 修好了打印机！+8 HP', 'success');
+        GAME.pushToast('🔧 修好了打印机! +8 HP +5精力', 'success');
       } else {
         GAME.pushToast('打印机在嗡嗡响...', 'warning');
       }
@@ -1372,23 +1213,20 @@ GAME.handleItem = function(info) {
   }
 };
 
-GAME.markTaskType = function(type) {
-  const task = GAME.taskList.find(t => !t.done && t.type === type);
-  if (task) task.done = true;
+GAME.handleClockOut = function() {
+  const allDone = GAME.taskList.every(t => t.done);
+  const notManyMissed = GAME.taskList.filter(t => t.done).length >= GAME.taskList.length * 0.5;
+  GAME.triggerGameOver(allDone ? 'perfect' : (notManyMissed ? 'normal' : 'overtime'));
 };
 
-
-// ==================== 好感度系统 ====================
+// ==================== 好感度系统 (保留) ====================
 GAME.addAffection = function(npcType, delta) {
   if (!GAME.affection[npcType]) GAME.affection[npcType] = 0;
   GAME.affection[npcType] = Math.max(0, Math.min(GAME.affectionMax, GAME.affection[npcType] + delta));
   const nameMap = { xiaojie:'钱知', receptionist:'小美', zengzong:'赵总', xushifu:'许师傅', coworker:'同事' };
   const n = nameMap[npcType] || npcType;
-  if (delta > 0) {
-    GAME.pushToast('💖 ' + n + '好感+' + delta, 'success');
-  } else {
-    GAME.pushToast('💔 ' + n + '好感' + delta, 'fail');
-  }
+  if (delta > 0) GAME.pushToast('💖 ' + n + '好感+' + delta, 'success');
+  else GAME.pushToast('💔 ' + n + '好感' + delta, 'fail');
   GAME.checkAffectionTrigger(npcType);
 };
 
@@ -1396,51 +1234,43 @@ GAME.checkAffectionTrigger = function(npcType) {
   const v = GAME.affection[npcType] || 0;
   const key = npcType + '_' + v;
   if (GAME.affectionEventFired[key]) return;
-
-  // 钱知彩蛋: 好感>=70 解锁一起下班
   if (npcType === 'xiaojie' && v >= 70 && !GAME.affectionEventFired['xiaojie_70']) {
     GAME.affectionEventFired['xiaojie_70'] = true;
     setTimeout(() => {
-      GAME.pushToast('🌟 隐藏剧情解锁: 钱知偷偷塞给你一颗糖！', 'success');
+      GAME.pushToast('🌟 钱知偷偷塞给你一颗糖! +15HP', 'success');
       GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 15);
       GAME.playSFX('success');
     }, 800);
   }
-  // 钱知彩蛋: 好感>=90 解锁一起吃午饭
   if (npcType === 'xiaojie' && v >= 90 && !GAME.affectionEventFired['xiaojie_90']) {
     GAME.affectionEventFired['xiaojie_90'] = true;
     GAME.pushToast('🎉 好感度MAX! 钱知邀请你周末一起逛街~', 'success');
   }
-  // 小美彩蛋: 好感>=60 帮你打卡
   if (npcType === 'receptionist' && v >= 60 && !GAME.affectionEventFired['receptionist_60']) {
     GAME.affectionEventFired['receptionist_60'] = true;
-    GAME.pushToast('🌟 小美: 以后打卡包在我身上啦！', 'success');
+    GAME.pushToast('🌟 小美: 以后打卡包在我身上啦!', 'success');
     GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 20);
   }
-  // 赵总彩蛋: 好感>=70 给你涨薪
   if (npcType === 'zengzong' && v >= 70 && !GAME.affectionEventFired['zengzong_70']) {
     GAME.affectionEventFired['zengzong_70'] = true;
-    GAME.pushToast('💰 赵总: 这个月给你加绩效！', 'success');
+    GAME.pushToast('💰 赵总: 这个月给你加绩效!', 'success');
     GAME.player.tasksDone += 2;
   }
-  // 许师傅彩蛋: 好感>=80 收你为徒
   if (npcType === 'xushifu' && v >= 80 && !GAME.affectionEventFired['xushifu_80']) {
     GAME.affectionEventFired['xushifu_80'] = true;
-    GAME.pushToast('🌟 许师傅: 以后你就是我徒弟了！', 'success');
+    GAME.pushToast('🌟 许师傅: 以后你就是我徒弟了!', 'success');
     GAME.player.hp = GAME.player.maxHp;
   }
 };
 
-// ==================== 对话系统 ====================
+// ==================== 对话系统 (保留框架) ====================
 GAME.startDialog = function(npc) {
   GAME.inDialog = true; GAME.dialogNPC = npc;
   const dlg = document.getElementById('dialogBox');
   document.getElementById('dSpeaker').textContent = npc.name;
   const choicesDiv = document.getElementById('dChoices');
   choicesDiv.innerHTML = '';
-
   const dialogs = GAME.getDialogForNPC(npc);
-
   document.getElementById('dText').textContent = dialogs.text;
   dialogs.choices.forEach((c, i) => {
     const btn = document.createElement('button');
@@ -1448,37 +1278,26 @@ GAME.startDialog = function(npc) {
     btn.onclick = () => {
       GAME.playSFX('click');
       const t = GAME.getNPCType(npc);
-      if (t === 'xiaojie') GAME.markTaskType('xiaojie');
-      if (t === 'xushifu') GAME.markTaskType('xushifu');
       GAME.pushToast('你: ' + c, 'warning');
-
-      // ===== 好感度增减 =====
-      // 0=最友好, last=最中立/冒犯
       const totalChoices = dialogs.choices.length;
       const affDelta = i === 0 ? 6 : (i === 1 ? 3 : (i === totalChoices - 1 ? -2 : 1));
       GAME.addAffection(t, affDelta);
-
       if (t === 'zengzong' && i === 0 && GAME.player.hp < 50) {
         GAME.player.hp -= 15; GAME.playSFX('hurt');
-        GAME.pushToast('赵总: 身体不行就别来了！(-15 HP)', 'fail');
+        GAME.pushToast('赵总: 身体不行就别来了! (-15 HP)', 'fail');
       }
       GAME.closeDialog();
     };
     choicesDiv.appendChild(btn);
   });
-
-  // 角色立绘框主题色
   const portraitWrap = document.getElementById('portraitWrap');
   portraitWrap.className = '';
   const npcType = GAME.getNPCType(npc);
   portraitWrap.classList.add('type-' + npcType);
-
-  // speaker 也加角色色
   const speaker = document.getElementById('dSpeaker');
-  const typeColors = { xiaojie: '#ff88aa', xushifu: '#ffcc88', zengzong: '#d4a93e', receptionist: '#88ccff' };
+  const typeColors = { xiaojie:'#ff88aa', xushifu:'#ffcc88', zengzong:'#d4a93e', receptionist:'#88ccff',
+    wangjie:'#cc6677', xiaoxu:'#ccb090', xiaocang:'#99aa77', xiaopang:'#dd9977' };
   speaker.style.color = typeColors[npcType] || '#ffd93d';
-
-  // 绘制对话立绘
   GAME.drawDialogPortrait(npc);
   dlg.classList.add('visible');
 };
@@ -1488,7 +1307,6 @@ GAME.closeDialog = function() {
   GAME.inDialog = false; GAME.dialogNPC = null;
 };
 
-// ==================== 对话立绘 (图片渲染版本) ====================
 GAME.drawDialogPortrait = function(npc) {
   const pc = document.getElementById('portraitCanvas');
   if (!pc) return;
@@ -1503,7 +1321,6 @@ GAME.getDialogForNPC = function(npc) {
   const key = GAME.getNPCType(npc);
   const count = (GAME.chatCount[key] || 0);
   const pools = GAME.DIALOG_POOLS[key] || GAME.DIALOG_POOLS.coworker;
-  // 按对话阶段分桶: 0-2次初始, 3-5次熟悉, 6+次老熟人
   const stage = count < 3 ? 'intro' : count < 6 ? 'mid' : 'late';
   const pool = pools[stage] || pools.intro || pools.mid || pools.late || pools;
   const used = GAME.chatUsed || {};
@@ -1511,9 +1328,8 @@ GAME.getDialogForNPC = function(npc) {
   const alreadyUsed = used[usedKey] || [];
   const remaining = pool.filter((_, i) => !alreadyUsed.includes(i));
   let pick;
-  if (remaining.length === 0) {
-    pick = pool[Math.floor(Math.random()*pool.length)];
-  } else {
+  if (remaining.length === 0) pick = pool[Math.floor(Math.random()*pool.length)];
+  else {
     pick = remaining[Math.floor(Math.random()*remaining.length)];
     const idx = pool.indexOf(pick);
     alreadyUsed.push(idx);
@@ -1527,111 +1343,85 @@ GAME.getDialogForNPC = function(npc) {
 GAME.DIALOG_POOLS = {
   xiaojie: {
     intro: [
-      { text:'哈哈你好呀新人！我是钱知，以后有什么不懂的随时问我~', choices:['谢谢钱知！请多关照！','好的钱知！那个...工位在哪呀？','钱知好漂亮！我会努力工作的！'] },
-      { text:'今天是第一天上班吧？紧张吗？来喝口水先~', choices:['谢谢钱知！确实有点紧张','好的好的！谢谢！','不紧张！我准备好了！'] },
-      { text:'来来来，我教你怎么用这套系统，超简单的！', choices:['好呀好呀！麻烦钱知了！','太棒了！谢谢！','我先自己试试~'] },
-      { text:'赵总那人吧...表面威严其实人还不错，别怕他。许师傅是资深前辈，也可以多问问她', choices:['好的我知道了！','钱知能跟我说说公司情况吗？','我会注意的！'] }
+      { text:'哈哈你好呀新人!我是钱知,以后有什么不懂的随时问我~', choices:['谢谢钱知!请多关照!','好的钱知!那个...工位在哪呀?','钱知好漂亮!我会努力工作的!'] },
+      { text:'今天是第一天上班吧?紧张吗?来喝口水先~', choices:['谢谢钱知!确实有点紧张','好的好的!谢谢!','不紧张!我准备好了!'] },
+      { text:'来来来,我教你怎么用这套系统,超简单的!', choices:['好呀好呀!麻烦钱知了!','太棒了!谢谢!','我先自己试试~'] },
+      { text:'赵总那人吧...表面威严其实人还不错,别怕他。许师傅是资深前辈,也可以多问问她', choices:['好的我知道了!','钱知能跟我说说公司情况吗?','我会注意的!'] }
     ],
     mid: [
-      { text:'你学得挺快的嘛！不错不错~继续保持！', choices:['谢谢钱知鼓励！','我会更努力的！','都是钱知教得好！'] },
-      { text:'钱知偷偷告诉你哦，赵总今天心情不太好，小心点~', choices:['好的谢谢提醒！','钱知真好！','我会注意的！'] },
-      { text:'刚才看你操作电脑，手法还挺麻利的嘛。', choices:['哈哈谢谢！我在努力练！','还要多向您学习！','好开心被钱知夸~'] },
-      { text:'对了，茶水间的咖啡不错，推荐你尝尝~', choices:['好的谢谢钱知！','还有什么推荐吗？','我刚才喝过了，确实好喝！'] },
-      { text:'来来来！我给你看看公司团建的老照片，超搞笑的！', choices:['真的吗真的吗！','太棒了！','下次团建我也去！'] },
-      { text:'这个表格的公式我教你个小技巧，很快就能做完！', choices:['好呀好呀！','钱知真是我的救命恩人！','我学会了！谢谢！'] }
+      { text:'你学得挺快的嘛!不错不错~继续保持!', choices:['谢谢钱知鼓励!','我会更努力的!','都是钱知教得好!'] },
+      { text:'钱知偷偷告诉你哦,赵总今天心情不太好,小心点~', choices:['好的谢谢提醒!','钱知真好!','我会注意的!'] },
+      { text:'对了,茶水间的咖啡不错,推荐你尝尝~', choices:['好的谢谢钱知!','还有什么推荐吗?','我刚才喝过了,确实好喝!'] }
     ],
     late: [
-      { text:'又见面啦~今天进展顺利吗？', choices:['挺好的！谢谢钱知！','不太顺利...能请教一下吗？','还行吧~'] },
-      { text:'钱知跟你说哦，许师傅最近在忙大项目，别打扰她太多~', choices:['好的我知道了！','谢谢钱知提醒！','许师傅好厉害啊...'] },
-      { text:'中午一起吃饭吧？我带你去吃公司附近那家新开的！', choices:['好啊好啊！','太棒了！','我今天带饭了...下次一定！'] },
-      { text:'你知道吗...其实我平时不怎么跟新人这么聊得来的~', choices:['哈哈我也觉得跟钱知特别投缘！','真的吗！好开心！','钱知好温柔~'] },
-      { text:'下班后...要不要一起走走？就走走而已啦！', choices:['好啊！','我乐意至极~','嘿嘿好呀'] },
-      { text:'加油哦新人！有钱知罩着你呢~😉', choices:['呜呜呜好感动！','谢谢钱知！','我不会让你失望的！'] },
-      { text:'对了，周末有空吗？大家约了一起唱歌~', choices:['我有空！','听起来好棒！','我...可能有事...'] },
-      { text:'你看你看！赵总今天穿了新西装！', choices:['哈哈真的！','赵总好正式啊','嘘...小声点别被听到！'] }
+      { text:'又见面啦~今天进展顺利吗?', choices:['挺好的!谢谢钱知!','不太顺利...能请教一下吗?','还行吧~'] },
+      { text:'中午一起吃饭吧?我带你去吃公司附近那家新开的!', choices:['好啊好啊!','太棒了!','我今天带饭了...下次一定!'] },
+      { text:'加油哦新人!有钱知罩着你呢~', choices:['呜呜呜好感动!','谢谢钱知!','我不会让你失望的!'] }
     ]
   },
   xushifu: {
     intro: [
-      { text:'新人，第一天？坐。有什么不懂的先自己查，查了还不会再来问。', choices:['好的许师傅！我先试试...','明白了！谢谢！','麻烦许师傅了！'] },
-      { text:'工作不是游戏，数据错了一条全部门陪你加班。先看好了再提交。', choices:['好的我一定仔细检查！','谢谢许师傅提醒！','我会注意的...'] },
-      { text:'看你站那半天了？钱知不是带你熟悉环境了吗？', choices:['钱知教了一些！我正在练习','好的我马上开始工作','我...我在找饮水机'] }
+      { text:'新人,第一天?坐。有什么不懂的先自己查,查了还不会再来问。', choices:['好的许师傅!我先试试...','明白了!谢谢!','麻烦许师傅了!'] },
+      { text:'工作不是游戏,数据错了一条全部门陪你加班。先看好了再提交。', choices:['好的我一定仔细检查!','谢谢许师傅提醒!','我会注意的...'] }
     ],
     mid: [
-      { text:'嗯...做得还行。比我预想的要快。', choices:['谢谢许师傅认可！','我会继续努力的！','还差得远呢...'] },
-      { text:'这个项目涉及客户隐私，处理数据的时候一定要加密。', choices:['好的许师傅！我记住了！','明白了！','我会特别小心的！'] },
-      { text:'钱知那丫头...表面上大大咧咧的，其实心挺细的。你多跟她学学。', choices:['好的我知道了！','两位师傅都好厉害！','谢谢许师傅分享~'] },
-      { text:'我当年像你这么大的时候...算了，时代不一样了。总之别摸鱼。', choices:['好的！我会努力的！','谢谢许师傅的故事！','我记住了...'] },
-      { text:'加班？自己看着办。但明天早上不能迟到，赵总眼睛很尖。', choices:['好的！谢谢提醒！','我不会迟到的！','我记住了'] }
+      { text:'嗯...做得还行。比我预想的要快。', choices:['谢谢许师傅认可!','我会继续努力的!','还差得远呢...'] },
+      { text:'这个项目涉及客户隐私,处理数据的时候一定要加密。', choices:['好的许师傅!我记住了!','明白了!','我会特别小心的!'] },
+      { text:'加班?自己看着办。但明天早上不能迟到,赵总眼睛很尖。', choices:['好的!谢谢提醒!','我不会迟到的!','我记住了'] }
     ],
     late: [
-      { text:'哦是你啊。那个文件我看过了，改得不错。', choices:['谢谢许师傅！','我会继续改进的！','太好了！'] },
-      { text:'紧急的事情可以找我，虽然我很忙...但不会不管你。', choices:['谢谢许师傅！您真好！','好的！我知道了','麻烦您了'] },
-      { text:'我看你最近加班挺多的，注意身体，别把自己熬坏了。', choices:['谢谢许师傅关心！','我会注意的！','您也是！','好感动...'] },
-      { text:'赵总最近压力大，他发火不是针对你。别往心里去。', choices:['好的...我知道了','谢谢许师傅安慰！','我没事的！'] },
-      { text:'这个新的工作流你试试，效率能提一倍。', choices:['哇！真的吗！','谢谢许师傅！我马上试！','学会了！太感谢了！'] },
-      { text:'...你刚才在跟钱知聊什么呢？笑得那么开心。', choices:['没...没什么！','聊工作呢！','钱知给我讲笑话~'] }
+      { text:'哦是你啊。那个文件我看过了,改得不错。', choices:['谢谢许师傅!','我会继续改进的!','太好了!'] },
+      { text:'我看你最近加班挺多的,注意身体,别把自己熬坏了。', choices:['谢谢许师傅关心!','我会注意的!','您也是!'] }
     ]
   },
   zengzong: {
     intro: [
-      { text:'你是新来的那个...钱知带的？好好干，这个行业不养闲人。', choices:['是！我一定努力！','好的赵总！','明白！'] },
-      { text:'今天的任务清单看了吗？钱知、许师傅都是我招进来的，你能找到这两位帮忙，就不会错。', choices:['好的赵总！我知道了','明白！谢谢赵总','我会注意的！'] }
+      { text:'你是新来的那个...好好干,这个行业不养闲人。', choices:['是!我一定努力!','好的赵总!','明白!'] },
+      { text:'今天的任务清单看了吗?钱知、许师傅都是我招进来的,你能找到这两位帮忙,就不会错。', choices:['好的赵总!我知道了','明白!谢谢赵总','我会注意的!'] }
     ],
     mid: [
-      { text:'进度怎么样了？报告明天早上放我桌上。', choices:['好的赵总！我会准时交！','明白！','我会加班赶完的！'] },
-      { text:'效率和质量，二者缺一不可。如果觉得压力大，也可以跟许师傅多聊聊，她经验丰富。', choices:['好的谢谢赵总','我会加油的！','您也辛苦了...'] },
-      { text:'我刚看了你上周的报告，整体还行，但数据来源标注不够清晰。下次注意。', choices:['好的赵总！我下次改！','谢谢赵总指点！','我会改进的...'] }
+      { text:'进度怎么样了?报告明天早上放我桌上。', choices:['好的赵总!我会准时交!','明白!','我会加班赶完的!'] },
+      { text:'我刚看了你上周的报告,整体还行,但数据来源标注不够清晰。下次注意。', choices:['好的赵总!我下次改!','谢谢赵总指点!','我会改进的...'] }
     ],
     late: [
-      { text:'下班前记得打卡，也别加班太晚。身体是革命的本钱。', choices:['好的谢谢赵总关心！','我会注意的！','知道了！'] },
-      { text:'小王啊...呃，不对，新人啊。明天有个客户会议，你也来旁听一下。', choices:['好的赵总！谢谢机会！','明白！我会好好准备！','紧张...但我会加油的！'] },
-      { text:'最近表现不错，继续保持。年底考核我会记你一功。', choices:['谢谢赵总！我会更努力的！','好开心！','不会让您失望的！'] },
-      { text:'钱知说你学得很快。好，年轻人就该有这股劲头。', choices:['谢谢赵总认可！','都是钱知教得好！','我会继续加油的！'] }
+      { text:'下班前记得打卡,也别加班太晚。身体是革命的本钱。', choices:['好的谢谢赵总关心!','我会注意的!','知道了!'] },
+      { text:'最近表现不错,继续保持。年底考核我会记你一功。', choices:['谢谢赵总!我会更努力的!','好开心!','不会让您失望的!'] }
     ]
   },
   receptionist: {
     intro: [
-      { text:'新来的吧？欢迎加入！记得按时打卡哦~', choices:['谢谢！请多关照！','请问茶水间在哪？','好的好的！'] },
-      { text:'前台小美~有什么需要帮忙的找我就行！', choices:['好的小美！谢谢！','请问打印文件在哪拿？','你好漂亮啊...'] }
+      { text:'新来的吧?欢迎加入!记得按时打卡哦~', choices:['谢谢!请多关照!','请问茶水间在哪?','好的好的!'] },
+      { text:'前台小美~有什么需要帮忙的找我就行!', choices:['好的小美!谢谢!','请问打印文件在哪拿?','你好漂亮啊...'] }
     ],
     mid: [
-      { text:'打印文件好了哦~在我台面上！', choices:['好的谢谢小美！','速度好快！','辛苦啦！'] },
-      { text:'小美偷偷告诉你，赵总今天心情不好，小心点~', choices:['好的谢谢提醒！','小美真好！','我会注意的！'] },
-      { text:'快递到了哦~是你的吗？', choices:['让我看看！','可能是我网购的！','谢谢小美！'] }
+      { text:'小美偷偷告诉你,赵总今天心情不好,小心点~', choices:['好的谢谢提醒!','小美真好!','我会注意的!'] }
     ],
     late: [
-      { text:'下班啦下班啦！记得打卡！', choices:['好的！谢谢小美！','你也是！','打卡机在哪来着...'] },
-      { text:'听说你今天被赵总夸了？厉害厉害！', choices:['哈哈还好啦~','小美消息好灵通！','运气好而已！'] },
-      { text:'周末公司有活动，你去吗？', choices:['去的去的！','什么活动呀？','我想想...'] }
+      { text:'下班啦下班啦!记得打卡!', choices:['好的!谢谢小美!','你也是!','打卡机在哪来着...'] }
     ]
   },
   coworker: {
     intro: [
-      { text:'嘿！新人！我是同部门的，以后一起加油！', choices:['你好你好！请多关照！','好的！一起加油！','谢谢！'] },
-      { text:'茶水间有咖啡和零食，随便拿~', choices:['谢谢！太好了！','我这就去看看！','知道啦~'] }
+      { text:'嘿!新人!我是同部门的,以后一起加油!', choices:['你好你好!请多关照!','好的!一起加油!','谢谢!'] }
     ],
     mid: [
-      { text:'赵经理今天心情不太好，小心点别被抓到摸鱼...', choices:['哦...那我还是干活吧','好的我注意！','谢谢提醒！'] },
-      { text:'中午一起拼个外卖吗？', choices:['好啊好啊！','太好了谢谢！','我...我带饭了...'] },
-      { text:'你做的那个方案我看了，挺不错的！', choices:['哈哈谢谢！','还差得远呢','可以请教一下哪里需要改进吗？'] }
+      { text:'赵经理今天心情不太好,小心点别被抓到摸鱼...', choices:['哦...那我还是干活吧','好的我注意!','谢谢提醒!'] }
     ],
     late: [
-      { text:'明天团建记得来哦！大家都去的！', choices:['好的一定来！','太棒了！','我看看...'] },
-      { text:'上次你推荐的那个餐厅真好吃！下次再一起去！', choices:['好啊好啊！','我也觉得超好吃！','下次换我推荐！'] }
+      { text:'明天团建记得来哦!大家都去的!', choices:['好的一定来!','太棒了!','我看看...'] }
     ]
   }
 };
 
-// ==================== 任务系统 ====================
+// ==================== 任务小游戏 (保留) ====================
 GAME.startPhoneTask = function() {
   GAME.inMiniGame = true;
   const panel = document.getElementById('taskMiniGame');
   panel.innerHTML = ''; panel.style.display = 'flex';
   const questions = [
-    { q:'电话！客户:"你们产品有质量问题！我要退货！"', opts:['"非常抱歉！请详细说明情况，我来处理。"','"不在我职责范围，请联系客服。"','"我很忙，等一下再说。"'], cor:0 },
-    { q:'电话:"您好，请问张总在吗？" 张总是你上司...', opts:['"张总正在开会，我可以帮您留言。"','"张总不在，你打错了。"','"我就是张总！有什么事？"'], cor:0 },
-    { q:'客户:"我要投诉！你们的服务太差了！"', opts:['"我理解您的不满，非常抱歉，我来为您解决。"','"投诉请找投诉部门。"','"你是不是搞错了？我们服务很好的！"'], cor:0 }
+    { q:'电话!客户:"你们产品有质量问题!我要退货!"', opts:['"非常抱歉!请详细说明情况,我来处理。"','"不在我职责范围,请联系客服。"','"我很忙,等一下再说。"'], cor:0 },
+    { q:'电话:"您好,请问张总在吗?" 张总是你上司...', opts:['"张总正在开会,我可以帮您留言。"','"张总不在,你打错了。"','"我就是张总!有什么事?"'], cor:0 },
+    { q:'客户:"我要投诉!你们的服务太差了!"', opts:['"我理解您的不满,非常抱歉,我来为您解决。"','"投诉请找投诉部门。"','"你是不是搞错了?我们服务很好的!"'], cor:0 }
   ];
   const q = questions[Math.floor(Math.random()*questions.length)];
   GAME.renderTask('📞 电话外呼', q.q, q.opts, q.cor, panel);
@@ -1655,8 +1445,8 @@ GAME.startFaxTask = function() {
   GAME.inMiniGame = true;
   const panel = document.getElementById('taskMiniGame');
   panel.innerHTML = ''; panel.style.display = 'flex';
-  GAME.renderTask('📠 处理传真', '传真机嗡嗡响了。现在应该做什么？',
-    ['等待传真完成，然后取出妥善保存','拔掉电源让它安静下来','假装没看见去喝水'], 0, panel);
+  GAME.renderTask('📠 处理传真', '传真机嗡嗡响了。现在应该做什么?',
+    ['等待传真完成,然后取出妥善保存','拔掉电源让它安静下来','假装没看见去喝水'], 0, panel);
 };
 
 GAME.renderTask = function(title, question, options, correct, panel) {
@@ -1683,21 +1473,38 @@ GAME.renderTask = function(title, question, options, correct, panel) {
 
 GAME.onTaskSuccess = function() {
   GAME.player.tasksDone++;
-  GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 5);
-  GAME.playSFX('success'); GAME.pushToast('✅ 任务完成！+5 HP', 'success');
+  GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 5);
+  GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 3);
+  GAME.playSFX('success');
+  GAME.pushToast('✅ 操作正确! +3HP +5精力', 'success');
   GAME.totalTasks++;
 };
 
 GAME.onTaskFail = function() {
-  GAME.player.hp -= 15; GAME.playSFX('fail');
-  GAME.pushToast('❌ 任务失败！-15 HP', 'fail');
+  let dmg = 15;
+  if (GAME._hasAmulet) {
+    GAME._hasAmulet = false;
+    GAME.pushToast('🛡️ 免责护身符生效! 这次免损了!', 'success');
+    GAME.playSFX('success');
+    return;
+  }
+  GAME.player.hp -= dmg; GAME.playSFX('fail');
+  GAME.pushToast('❌ 操作错误! -15 HP', 'fail');
   GAME.totalTasks++;
-  if (GAME.player.hp <= 0) GAME.triggerGameOver('hp');
+  if (GAME.player.hp <= 0) GAME.triggerGameOver('fired');
+};
+
+GAME.closeMiniGame = function() {
+  const panel = document.getElementById('taskMiniGame');
+  panel.style.display = 'none';
+  panel.innerHTML = '';
+  GAME.inMiniGame = false;
 };
 
 let toastTimer = null;
 GAME.pushToast = function(msg, type) {
   const t = document.getElementById('toast');
+  if (!t) return;
   t.textContent = msg; t.style.display = 'block';
   t.className = type || '';
   if (toastTimer) clearTimeout(toastTimer);
@@ -1709,67 +1516,112 @@ GAME.getDisplayTime = function() {
   return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
 };
 
-// ==================== 游戏循环 ====================
-GAME.gameLoop = function() {
-  if (!GAME.running) return;
-  GAME.tick++;
-  GAME.update();
-  GAME.render();
-  requestAnimationFrame(GAME.gameLoop);
+// ==================== v4.0 输入绑定 (重写) ====================
+GAME.keys = {};
+GAME.bindInput = function() {
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0)
+    document.body.classList.add('is-touch');
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    GAME.keys[k] = true;
+    if (e.key === 'Escape') {
+      if (GAME.inMiniGame) GAME.closeMiniGame();
+      if (GAME.inDialog) GAME.closeDialog();
+    }
+    if (k === 'e') GAME.interact();
+    if (k === 'q') GAME.useInventoryItem();
+    if (k === '1') { GAME.speedMul = 1; GAME.pushToast('⏩ 速度 1x', ''); }
+    if (k === '2') { GAME.speedMul = 1.5; GAME.pushToast('⏩ 速度 1.5x', ''); }
+    if (k === '3') { GAME.speedMul = 2; GAME.pushToast('⏩ 速度 2x', ''); }
+  });
+  window.addEventListener('keyup', e => {
+    GAME.keys[e.key.toLowerCase()] = false;
+  });
+
+  document.querySelectorAll('#mobileControls button').forEach(btn => {
+    const key = btn.dataset.key;
+    const press = ev => {
+      ev.preventDefault();
+      if (key === 'e') GAME.interact();
+      else if (key === 'q') GAME.useInventoryItem();
+      else if (key === 'escape') {
+        if (GAME.inMiniGame) GAME.closeMiniGame();
+        if (GAME.inDialog) GAME.closeDialog();
+      } else if (key === 'speed1') { GAME.speedMul = 1; }
+      else if (key === 'speed2') { GAME.speedMul = 1.5; }
+      else if (key === 'speed3') { GAME.speedMul = 2; }
+      else GAME.keys[key] = true;
+    };
+    const release = ev => { ev.preventDefault(); GAME.keys[key] = false; };
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('touchcancel', release, { passive: false });
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+  });
 };
 
-GAME.update = function() {
-  if (GAME.tick % 60 === 0) {
-    GAME.gameTime++;
-    if (GAME.tick % 300 === 0) GAME.player.hp = Math.max(0, GAME.player.hp - 1);
-  }
-  if (GAME.gameTime >= 18*60) { GAME.triggerGameOver('win'); return; }
-
-  GAME.updatePlayer();
-  GAME.updateNPCs();
-  GAME.checkRandomEvent();
-
-  if (GAME.tick % 600 === 0 &&
-      Math.abs(GAME.player.x-GAME.lastMoveX)<2 && Math.abs(GAME.player.y-GAME.lastMoveY)<2) {
-    GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 1);
-  }
-  GAME.lastMoveX = GAME.player.x; GAME.lastMoveY = GAME.player.y;
-
-  GAME.updateCamera();
-  if (GAME.player.hp <= 0) GAME.triggerGameOver('hp');
-};
-
+// ==================== v4.0 玩家更新 (加重力/冲刺) ====================
 GAME.updatePlayer = function() {
-  if (GAME.inDialog || GAME.inMiniGame) return;
-  let dx=0, dy=0;
-  if (GAME.keys['w']||GAME.keys['arrowup']) dy = -1;
-  if (GAME.keys['s']||GAME.keys['arrowdown']) dy = 1;
-  if (GAME.keys['a']||GAME.keys['arrowleft']) dx = -1;
-  if (GAME.keys['d']||GAME.keys['arrowright']) dx = 1;
-  if (dx===0 && dy===0) { GAME.player.frame = 0; return; }
+  if (GAME.inDialog || GAME.inMiniGame) {
+    GAME.player.frame = 0;
+    GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 0.08);
+    return;
+  }
 
-  if (dx!==0 && dy!==0) { dx/=Math.sqrt(2); dy/=Math.sqrt(2); }
-  if (Math.abs(dx)>Math.abs(dy)) GAME.player.facing = dx>0?'right':'left';
-  else GAME.player.facing = dy>0?'down':'up';
+  let dx = 0, dy = 0;
+  if (GAME.keys['w'] || GAME.keys['arrowup']) dy = -1;
+  if (GAME.keys['s'] || GAME.keys['arrowdown']) dy = 1;
+  if (GAME.keys['a'] || GAME.keys['arrowleft']) dx = -1;
+  if (GAME.keys['d'] || GAME.keys['arrowright']) dx = 1;
 
-  const nx = GAME.player.x + dx*GAME.player.speed;
-  const ny = GAME.player.y + dy*GAME.player.speed;
+  let isMoving = dx !== 0 || dy !== 0;
 
-  const r = GAME.player.collideRadius;
-  if (!GAME.checkCollision(nx, GAME.player.y, r)) GAME.player.x = nx;
-  if (!GAME.checkCollision(GAME.player.x, ny, r)) GAME.player.y = ny;
-  GAME.clampToMap(GAME.player, r);
+  GAME.sprinting = GAME.keys['shift'] && isMoving && GAME.stamina > 0.1;
+  if (GAME.keys['shift'] && GAME.stamina <= 0.1) GAME.pushToast('😵 精力耗尽了,冲不动了...', 'warning');
 
-  GAME.player.frameTimer++;
-  if (GAME.player.frameTimer > 8) {
-    GAME.player.frame = GAME.player.frame === 0 ? 1 : 0;
-    GAME.player.frameTimer = 0;
-    if (Math.random() < 0.3) GAME.playSFX('step');
+  let speed = GAME.player.speed;
+  if (GAME.sprinting) speed *= 2.0;
+
+  if (isMoving) {
+    if (dx !== 0 && dy !== 0) { dx /= Math.sqrt(2); dy /= Math.sqrt(2); }
+    if (Math.abs(dx) > Math.abs(dy)) GAME.player.facing = dx > 0 ? 'right' : 'left';
+    else GAME.player.facing = dy > 0 ? 'down' : 'up';
+
+    const nx = GAME.player.x + dx * speed;
+    const ny = GAME.player.y + dy * speed;
+
+    const r = GAME.player.collideRadius;
+    if (!GAME.checkCollision(nx, GAME.player.y, r)) GAME.player.x = nx;
+    if (!GAME.checkCollision(GAME.player.x, ny, r)) GAME.player.y = ny;
+    GAME.clampToMap(GAME.player, r);
+
+    GAME.player.frameTimer++;
+    if (GAME.player.frameTimer > (GAME.sprinting ? 5 : 8)) {
+      GAME.player.frame = GAME.player.frame === 0 ? 1 : 0;
+      GAME.player.frameTimer = 0;
+      if (Math.random() < 0.3) GAME.playSFX('step');
+    }
+  } else {
+    GAME.player.frame = 0;
+  }
+
+  let drain = 0.3;
+  if (GAME.sprinting) drain = GAME.sprintStaminaDrain;
+  else if (isMoving) drain = 0.8;
+  else drain = 0.3;
+
+  GAME.stamina = Math.max(0, GAME.stamina - drain * GAME._stDrainRate * 0.01);
+
+  if (GAME.stamina <= 0) {
+    GAME.player.hp -= 0.05;
   }
 };
 
+// ==================== NPC更新 (保留现有逻辑) ====================
 GAME.updateNPCs = function() {
-  // 查找地图上物品坐标
   if (!GAME._npcCache) {
     const findT = (tt) => {
       for (let y=0; y<GAME.MAP_H; y++)
@@ -1788,17 +1640,13 @@ GAME.updateNPCs = function() {
 
   GAME.npcs.forEach(npc => {
     const nr = 7;
-
-    // 首次进入：保存 home
     if (npc.homeX === undefined) { npc.homeX = npc.x; npc.homeY = npc.y; npc.state = 'working'; npc.stateTimer = 0; }
 
-    // ===== 固定角色：前台小美 & 钱知 =====
     if (npc.role === 'receptionist' || npc.type === 'xiaojie') {
       npc.tx = npc.homeX; npc.ty = npc.homeY;
       if (Math.abs(npc.x-npc.homeX) < 2 && Math.abs(npc.y-npc.homeY) < 2) return;
     }
 
-    // ===== 赵总 (CEO): 只有巡视时才移动 =====
     if (npc.type === 'zengzong') {
       if (npc.patrolling && npc.patrolPath) {
         if (!npc.patrolIdx) npc.patrolIdx = 0;
@@ -1807,8 +1655,7 @@ GAME.updateNPCs = function() {
         if (dP < 3) {
           npc.patrolIdx++;
           if (npc.patrolIdx >= npc.patrolPath.length) {
-            npc.patrolling = false;
-            npc.patrolIdx = 0;
+            npc.patrolling = false; npc.patrolIdx = 0;
             npc.tx = npc.homeX; npc.ty = npc.homeY;
           } else {
             npc.tx = npc.patrolPath[npc.patrolIdx].x;
@@ -1820,14 +1667,12 @@ GAME.updateNPCs = function() {
       }
     }
 
-    // ===== AI 状态机 (许师傅 + coworkers) =====
-    if ((npc.role === 'coworker' || npc.type === 'xushifu') && !npc.patrolling) {
+    if ((npc.role === 'coworker' || npc.type === 'xushifu' || npc.role === 'leader' || npc.role === 'friendly' || npc.role === 'sloppy' || npc.role === 'jelly') && !npc.patrolling) {
       const dxS = npc.tx - npc.x, dyS = npc.ty - npc.y;
       const dist = Math.sqrt(dxS*dxS + dyS*dyS);
       if (dist < 3) {
         npc.stateTimer++;
         if (npc.state === 'working') {
-          // 在工位工作 5-10 秒后决定要不要走动
           if (npc.stateTimer > 300 + Math.floor(Math.random()*240)) {
             npc.stateTimer = 0;
             const r = Math.random();
@@ -1855,10 +1700,8 @@ GAME.updateNPCs = function() {
           }
           return;
         } else {
-          // 交互点停留 2-4 秒
           if (npc.stateTimer > 120 + Math.floor(Math.random()*120)) {
-            npc.state = 'working';
-            npc.stateTimer = 0;
+            npc.state = 'working'; npc.stateTimer = 0;
             npc.tx = npc.homeX; npc.ty = npc.homeY;
           }
           return;
@@ -1866,7 +1709,6 @@ GAME.updateNPCs = function() {
       }
     }
 
-    // ===== 通用移动 =====
     if (npc.tx === undefined || npc.ty === undefined) return;
     const dx = npc.tx - npc.x, dy = npc.ty - npc.y;
     const dist = Math.sqrt(dx*dx + dy*dy);
@@ -1882,140 +1724,68 @@ GAME.updateNPCs = function() {
   });
 };
 
-// ==================== 突发事件系统 ====================
-GAME.checkRandomEvent = function() {
-  if (!GAME.eventCooldown) GAME.eventCooldown = 0;
-  GAME.eventCooldown--;
-  if (GAME.eventCooldown > 0) return;
-
-  // 每 10 秒（600 tick）有 15% 概率触发事件
-  if (GAME.tick % 600 !== 0) return;
-  if (Math.random() > 0.15) { GAME.eventCooldown = 60; return; }
-
-  const events = [
-    GAME.eventBossPatrol,
-    GAME.eventCheckFromQian,
-    GAME.eventPrinterJam,
-    GAME.eventACBroken,
-    GAME.eventAfternoonTea,
-    GAME.eventGossipCaught
-  ];
-  const ev = events[Math.floor(Math.random()*events.length)];
-  ev();
-  GAME.eventCooldown = 300;
+// ==================== v4.0 主更新 (重写) ====================
+GAME.gameLoop = function() {
+  if (!GAME.running) return;
+  GAME.tick++;
+  GAME.update();
+  GAME.render();
+  requestAnimationFrame(GAME.gameLoop);
 };
 
-GAME.eventBossPatrol = function() {
-  GAME.pushToast('⚠️ 赵总突然出门巡视了！别被他抓到摸鱼！', 'warning');
-  GAME.playSFX('hurt');
-  const boss = GAME.npcs.find(n => n.type === 'zengzong');
-  if (boss) {
-    const door = GAME._npcCache ? GAME._npcCache.door : { x:(GAME.MAP_W-7)*GAME.TILE+GAME.TILE/2, y:8*GAME.TILE+GAME.TILE/2 };
-    const water = GAME._npcCache ? GAME._npcCache.water : null;
-    const path = [
-      { x: door.x, y: door.y },
-      { x: 12*GAME.TILE+8, y: 14*GAME.TILE+8 },
-      { x: 18*GAME.TILE+8, y: 14*GAME.TILE+8 },
-      { x: 25*GAME.TILE+8, y: 14*GAME.TILE+8 },
-    ];
-    if (water) path.push({ x: water.x, y: water.y });
-    path.push({ x: boss.homeX, y: boss.homeY });
-    boss.patrolPath = path;
-    boss.patrolIdx = 0;
-    boss.patrolling = true;
-    boss.tx = path[0].x; boss.ty = path[0].y;
+GAME.updatePeriod = function() {
+  const mins = GAME.gameTime;
+  if (mins >= 17*60) GAME.currentPeriod = 'rush';
+  else if (mins >= 13*60) GAME.currentPeriod = 'afternoon';
+  else if (mins >= 12*60) GAME.currentPeriod = 'noon';
+  else GAME.currentPeriod = 'morning';
+};
+
+GAME.update = function() {
+  if (!GAME.running) return;
+
+  const timeAdvance = GAME.speedMul;
+  for (let i = 0; i < timeAdvance; i++) {
+    if (GAME.tick % 60 === 0) {
+      GAME.gameTime++;
+    }
   }
-  setTimeout(() => {
-    const b = GAME.npcs.find(n => n.type === 'zengzong');
-    if (!b) return;
-    const dx = GAME.player.x - b.x;
-    const dy = GAME.player.y - b.y;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist < 80) {
-      GAME.player.hp -= 12;
-      GAME.pushToast('😱 被赵总抓到摸鱼了！-12 HP', 'fail');
-      GAME.playSFX('fail');
-    } else {
-      GAME.pushToast('✅ 还好没被赵总发现~', 'success');
-    }
-  }, 8000);
-};
 
-GAME.eventCheckFromQian = function() {
-  GAME.pushToast('📋 钱知：新员工来一下我工位！', 'warning');
-  setTimeout(() => {
-    const qian = GAME.npcs.find(n => n.type === 'xiaojie');
-    if (!qian) return;
-    const dx = GAME.player.x - qian.x;
-    const dy = GAME.player.y - qian.y;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist < 60) {
-      GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 8);
-      GAME.player.tasksDone += 1;
-      GAME.pushToast('👍 钱知夸你勤快！+8 HP', 'success');
-      GAME.playSFX('success');
-    } else {
-      GAME.player.hp -= 5;
-      GAME.pushToast('😰 钱知等不及了... -5 HP', 'fail');
-    }
-  }, 4000);
-};
+  GAME.updatePeriod();
 
-GAME.eventPrinterJam = function() {
-  GAME.pushToast('🖨️ 打印机卡纸了！快去修一下！（不修持续减血）', 'warning');
-  GAME.playSFX('fail');
-  GAME.printerBroken = true;
-  let damageTimer = 0;
-  const dmgInterval = setInterval(() => {
-    if (!GAME.printerBroken) { clearInterval(dmgInterval); return; }
-    const dx = GAME.player.x - (2*16+8);
-    const dy = GAME.player.y - (22*16+8);
-    if (Math.sqrt(dx*dx+dy*dy) < 40) {
-      GAME.printerBroken = false;
-      GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 10);
-      GAME.pushToast('🔧 修好了！+10 HP', 'success');
-      GAME.playSFX('success');
-      clearInterval(dmgInterval);
-    } else {
-      GAME.player.hp -= 2;
-      GAME.pushToast('🖨️ 打印机还卡着... -2 HP', 'fail');
-    }
-    damageTimer++;
-    if (damageTimer > 10) {
-      GAME.printerBroken = false;
-      clearInterval(dmgInterval);
-      GAME.pushToast('有人修好了打印机。', '');
-    }
-  }, 3000);
-};
+  GAME.updatePlayer();
+  GAME.updateNPCs();
 
-GAME.eventACBroken = function() {
-  GAME.pushToast('🌡️ 空调故障！办公室越来越热...', 'warning');
-  let t = 0;
-  const iv = setInterval(() => {
-    t++;
-    GAME.player.hp -= 1;
-    GAME.pushToast('🥵 好热... -1 HP', 'fail');
-    if (t >= 5) {
-      clearInterval(iv);
-      GAME.pushToast('❄️ 空调修好了，凉快了~', 'success');
+  if (GAME.tick % 600 === 0) {
+    const moved = Math.abs(GAME.player.x - GAME.lastMoveX) >= 2 || Math.abs(GAME.player.y - GAME.lastMoveY) >= 2;
+    if (!moved && GAME.stamina < GAME.maxStamina * 0.9) {
+      GAME.stamina = Math.min(GAME.maxStamina, GAME.stamina + 2);
     }
-  }, 2000);
-};
+  }
+  GAME.lastMoveX = GAME.player.x; GAME.lastMoveY = GAME.player.y;
 
-GAME.eventAfternoonTea = function() {
-  GAME.player.hp = Math.min(GAME.player.maxHp, GAME.player.hp + 15);
-  GAME.pushToast('🧋 同事请喝奶茶！+15 HP', 'success');
-  GAME.playSFX('success');
-};
+  if (GAME.tick % 300 === 0) GAME.checkTaskDeadlines();
 
-GAME.eventGossipCaught = function() {
-  GAME.pushToast('💬 你正在跟同事八卦...', 'warning');
-  setTimeout(() => {
-    GAME.player.hp -= 10;
-    GAME.pushToast('😱 赵总路过听到了！-10 HP', 'fail');
-    GAME.playSFX('fail');
-  }, 2500);
+  GAME.checkRandomEvent();
+
+  GAME.updateCamera();
+
+  if (GAME.player.hp <= 0) {
+    GAME.triggerGameOver('fired');
+    return;
+  }
+
+  if (GAME.player.hp <= 20) {
+    GAME.lowHpWarnTimer++;
+    if (GAME.lowHpWarnTimer > 30 && GAME.lowHpWarnTimer % 30 === 0) {
+      GAME.pushToast('⚠️ HP很低了! 喝水/咖啡休息一下!', 'fail');
+    }
+  }
+
+  if (GAME.gameTime >= 18*60 + 10) {
+    GAME.triggerGameOver('overtime');
+    return;
+  }
 };
 
 GAME.updateCamera = function() {
@@ -2023,266 +1793,556 @@ GAME.updateCamera = function() {
   GAME.camera.y = 0;
 };
 
-// ==================== 渲染 ====================
+// ==================== v4.0 随机事件 (扩展) ====================
+GAME.RANDOM_EVENTS = [
+  { name:'printer_jam', label:'🖨️ 打印机故障!', good:false, hp:-5, stamina:-10, msg:'打印机卡纸了,你被派去修! +5HP -10精力', wf:'printer_jam' },
+  { name:'ac_broken', label:'🌡️ 空调坏了!', good:false, hp:-8, stamina:-5, msg:'空调罢工,好热! -8HP', wf:'ac_broken' },
+  { name:'afternoon_tea', label:'🍵 下午茶福利!', good:true, hp:+5, stamina:+15, msg:'公司下午茶免费咖啡和饼干! +15精力 +5HP', wf:'afternoon_tea', period:'afternoon' },
+  { name:'boss_patrol', label:'🚶 赵总来视察!', good:false, msg:'赵总今天心情好,你运气不错', wf:'boss_patrol' },
+  { name:'impromptu_meeting', label:'📋 部门临时会议!', good:false, stamina:-15, msg:'突然通知部门会议! -15精力', wf:'impromptu_meeting' },
+  { name:'power_out', label:'⚡ 瞬间断电!', good:false, hp:-3, msg:'突然停电了! 好怕怕~', wf:'power_out' },
+  { name:'overtime_notice', label:'📢 临时加班通知!', good:false, msg:'今天可能要加班哦~', wf:'overtime_notice' },
+  { name:'dump_task', label:'🗑️ 同事甩锅派活!', good:false, stamina:-8, msg:'有人甩给你一个额外任务! -8精力', wf:'dump_task' },
+  { name:'slack_invite', label:'🤫 摸鱼搭子邀请!', good:true, msg:'同事邀请你一起摸鱼~ +3HP', wf:'slack_invite', hp:+3 },
+  { name:'pet_a_cat', label:'🐱 可爱小野猫!', good:true, hp:+5, msg:'发现一只小猫! 心情好多了 +5HP', wf:'pet_a_cat' }
+];
+
+GAME.checkRandomEvent = function() {
+  GAME._lastEventCheck = GAME._lastEventCheck || 0;
+  if (GAME.tick - GAME._lastEventCheck < 1800) return;
+  GAME._lastEventCheck = GAME.tick;
+
+  const diffMod = GAME.difficulty === 'easy' ? 1.4 : (GAME.difficulty === 'hard' ? 0.6 : 1);
+  const periodMod = GAME.currentPeriod === 'rush' ? 1.3 : (GAME.currentPeriod === 'noon' ? 0.7 : 1);
+
+  const eventChance = 0.15 * diffMod * periodMod;
+  if (Math.random() > eventChance) return;
+
+  const ev = GAME.RANDOM_EVENTS[Math.floor(Math.random()*GAME.RANDOM_EVENTS.length)];
+  GAME.playSFX(ev.good ? 'success' : 'hurt');
+  GAME.pushToast(ev.label + ' ' + ev.msg, ev.good ? 'success' : 'fail');
+  if (ev.hp) GAME.player.hp = Math.max(0, Math.min(GAME.player.maxHp, GAME.player.hp + ev.hp));
+  if (ev.stamina) GAME.stamina = Math.max(0, Math.min(GAME.maxStamina, GAME.stamina + ev.stamina));
+};
+
+// ==================== v4.0 渲染 (简化 + 高亮) ====================
 GAME.render = function() {
-  ctx.globalAlpha = 1; ctx.fillStyle = '#87ceeb'; ctx.fillRect(0, 0, GAME.VIEW_W, GAME.VIEW_H);
+  const ctx = GAME.ctx;
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
 
-  const cam = GAME.camera;
-  const T = GAME.T;
-  const TS = GAME.TILE;
-  const startTX = Math.floor(cam.x/TS);
-  const startTY = Math.floor(cam.y/TS);
-  const endTX = startTX + Math.ceil(GAME.VIEW_W/TS) + 2;
-  const endTY = startTY + Math.ceil(GAME.VIEW_H/TS) + 2;
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0, 0, GAME.W, GAME.H);
 
-  // 立体/遮挡物体（需要和角色按Y排序）
-  const SOLID = new Set([T.WALL,T.DESK,T.CHAIR,T.PHONE,T.COMPUTER,T.FAX,T.PLANT,
-    T.COFFEE,T.FISH_TANK,T.CABINET,T.DOOR,T.CLOCK,T.SIGN,T.WINDOW,
-    T.PRINTER,T.WATER_COOLER,T.FILE_PILE,T.WHITEBOARD]);
+  const cx = GAME.camera.x, cy = GAME.camera.y;
 
-  // 第1层：纯地面（先画完）
-  for (let ty=startTY; ty<endTY; ty++) {
-    for (let tx=startTX; tx<endTX; tx++) {
-      if (tx<0||ty<0||tx>=GAME.MAP_W||ty>=GAME.MAP_H) continue;
-      const t = GAME.map[ty][tx];
-      if (!SOLID.has(t)) {
-        GAME.drawTile(ctx, t, tx*TS - cam.x, ty*TS - cam.y, GAME.tick);
+  const entities = [];
+  for (let y = 0; y < GAME.MAP_H; y++) {
+    for (let x = 0; x < GAME.MAP_W; x++) {
+      const tile = GAME.map[y][x];
+      if (tile === GAME.T.DESK || tile === GAME.T.DESK_B || tile === GAME.T.WATER_COOLER ||
+          tile === GAME.T.PHONE || tile === GAME.T.FAX || tile === GAME.T.COMPUTER || tile === GAME.T.PRINTER) {
+        entities.push({ drawOrder: y * GAME.TILE + 24, type: 'tile', x: x * GAME.TILE, y: y * GAME.TILE, tile: tile, tx: x, ty: y });
       }
     }
   }
 
-  // 第2层：立体物体 + NPC + 玩家，混合按 Y 排序
-  const sprites = [];
-  for (let ty=startTY; ty<endTY; ty++) {
-    for (let tx=startTX; tx<endTX; tx++) {
-      if (tx<0||ty<0||tx>=GAME.MAP_W||ty>=GAME.MAP_H) continue;
-      const t = GAME.map[ty][tx];
-      if (SOLID.has(t)) {
-        // 用 tile 中心偏下作为排序 y，让桌子下半部分遮挡站在其后的角色
-        sprites.push({ y: ty*TS + TS*0.6, draw: () => {
-          GAME.drawTile(ctx, t, tx*TS - cam.x, ty*TS - cam.y, GAME.tick);
-        }});
-      }
+  GAME.npcs.forEach(n => {
+    entities.push({ drawOrder: n.y + 24, type: 'npc', x: n.x, y: n.y, data: n });
+  });
+  entities.push({ drawOrder: GAME.player.y + 24, type: 'player', x: GAME.player.x, y: GAME.player.y, data: GAME.player });
+
+  entities.sort((a, b) => a.drawOrder - b.drawOrder);
+
+  ctx.save();
+  ctx.translate(-cx, -cy);
+
+  for (let y = 0; y < GAME.MAP_H; y++) {
+    for (let x = 0; x < GAME.MAP_W; x++) {
+      GAME.drawTile(ctx, x, y);
     }
   }
 
-  GAME.npcs.forEach(npc => {
-    const sx = npc.x - cam.x, sy = npc.y - cam.y;
-    if (sx<-40||sx>GAME.VIEW_W+40||sy<-40||sy>GAME.VIEW_H+40) return;
-    sprites.push({ y: npc.y + 8, draw: () => GAME.drawNPC(ctx, npc, GAME.tick) });
+  entities.forEach(e => {
+    if (e.type === 'tile') GAME.drawTileMarkers(ctx, e.tx, e.ty, e.tile);
+    else if (e.type === 'player') {
+      GAME.drawPlayer(ctx, e.data);
+      GAME.drawNameLabel(ctx, e.data);
+    } else if (e.type === 'npc') {
+      GAME.drawNPC(ctx, e.data);
+      GAME.drawNameLabel(ctx, e.data);
+      GAME.drawNPCBubble(ctx, e.data);
+    }
   });
 
-  const p = GAME.player;
-  const px = p.x - cam.x, py = p.y - cam.y;
-  if (px>-40&&px<GAME.VIEW_W+40&&py>-40&&py<GAME.VIEW_H+40) {
-    sprites.push({ y: p.y + 8, draw: () =>
-      GAME.drawPlayer(ctx, p.x - cam.x, p.y - cam.y, p.facing, GAME.tick) });
-  }
+  GAME.drawDoorMarker(ctx);
 
-  sprites.sort((a, b) => a.y - b.y);
-  sprites.forEach(s => s.draw());
+  ctx.restore();
 
-  // 交互物品感叹号（常亮：传真/电话/饮水机）
-  const HILITE = new Set([T.PHONE, T.FAX, T.WATER_COOLER]);
-  for (let ty=startTY; ty<endTY; ty++) {
-    for (let tx=startTX; tx<endTX; tx++) {
-      if (tx<0||ty<0||tx>=GAME.MAP_W||ty>=GAME.MAP_H) continue;
-      const t = GAME.map[ty][tx];
-      if (!HILITE.has(t)) continue;
-      const cx = tx*TS + TS/2 - cam.x;
-      const cy = ty*TS - 4 - cam.y;
-      const sc = t===T.PHONE ? '#ffcc22' : t===T.FAX ? '#33ee99' : '#55aaff';
-      ctx.fillStyle = sc;
-      ctx.beginPath(); ctx.arc(cx, cy-2, 7, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle = '#111';
-      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('!', cx, cy-1);
+  GAME.drawInteractHint();
+
+  if (GAME.player.hp <= 20) {
+    const flicker = Math.floor(GAME.tick / 4) % 2 === 0;
+    if (flicker) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,0,0,0.6)';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 6, GAME.W - 12, GAME.H - 12);
+      ctx.restore();
     }
   }
 
-  GAME.drawHUD();
-};
-
-// ==================== HUD ====================
-GAME.drawHUD = function() {
-  const p = GAME.player;
-  ctx.textBaseline = 'top';
-
-  // HP条
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
-  ctx.fillRect(8, 8, 220, 26);
-  ctx.strokeStyle = '#ffd93d'; ctx.lineWidth = 2;
-  ctx.strokeRect(8, 8, 220, 26);
-  ctx.fillStyle = '#333'; ctx.fillRect(12, 12, 170, 18);
-  const hpRatio = p.hp / p.maxHp;
-  const hpCol = hpRatio > 0.5 ? '#44cc44' : hpRatio > 0.25 ? '#ccaa22' : '#cc3333';
-  ctx.fillStyle = hpCol; ctx.fillRect(12, 12, 170*hpRatio, 18);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Courier New'; ctx.textAlign = 'left';
-  ctx.fillText(`❤️ HP ${Math.floor(p.hp)}/${p.maxHp}`, 16, 16);
-
-  // 时间
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
-  ctx.fillRect(GAME.VIEW_W - 180, 8, 172, 26);
-  ctx.strokeStyle = '#ffd93d'; ctx.strokeRect(GAME.VIEW_W - 180, 8, 172, 26);
-  const prog = GAME.gameTime / (18*60);
-  ctx.fillStyle = prog < 0.5 ? '#44cc44' : prog < 0.8 ? '#ccaa22' : '#cc3333';
-  ctx.fillRect(GAME.VIEW_W - 176, 12, 164*Math.min(1,prog), 18);
-  ctx.fillStyle = '#fff';
-  ctx.fillText(`🕐 ${GAME.getDisplayTime()}  ${Math.floor(prog*100)}%`, GAME.VIEW_W - 12, 16);
-
-  // 任务面板 (左侧)
-  GAME.drawTaskPanel();
-
-  // 好感度面板 (右上时间条下方)
-  const affX = GAME.VIEW_W - 180;
-  const affY = 40;
-  const topChars = [
-    { key: 'xiaojie', name: '钱知', emoji: '🌸', color: '#ff88aa' },
-    { key: 'receptionist', name: '小美', emoji: '💁', color: '#88ccff' },
-    { key: 'zengzong', name: '赵总', emoji: '👑', color: '#d4a93e' },
-    { key: 'xushifu', name: '许师', emoji: '📋', color: '#ffcc88' }
-  ];
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(affX, affY, 172, 52);
-  ctx.strokeStyle = '#666'; ctx.lineWidth = 1;
-  ctx.strokeRect(affX, affY, 172, 52);
-  ctx.fillStyle = '#ffd93d'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
-  ctx.fillText('💖 好感度', affX + 4, affY + 2);
-  topChars.forEach((c, idx) => {
-    const v = GAME.affection[c.key] || 0;
-    const cx = affX + 4 + idx * 42;
-    const cy = affY + 18;
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(cx, cy + 10, 38, 8);
-    ctx.fillStyle = c.color; ctx.fillRect(cx, cy + 10, Math.floor(38 * v / 100), 8);
-    ctx.fillStyle = '#fff'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(c.emoji + Math.floor(v), cx + 19, cy + 24);
-  });
-
-  // 操作提示
-  ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.font = '10px Courier New';
-  ctx.fillText('WASD/方向键 移动 | E 交互 | ESC 关闭', 8, GAME.VIEW_H - 14);
-
-  // 交互提示
-  for (const npc of GAME.npcs) {
-    const dx = npc.x - GAME.player.x, dy = npc.y - GAME.player.y;
-    if (Math.abs(dx)<45 && Math.abs(dy)<45) {
-      const sx = npc.x - GAME.camera.x, sy = npc.y - GAME.camera.y - 24;
-      ctx.textAlign = 'center'; ctx.font = 'bold 10px Courier New';
-      ctx.fillStyle = 'rgba(0,0,0,0.78)';
-      const tipW = (npc.type === 'xiaojie' || npc.type === 'zengzong' || npc.type === 'xushifu') ? 84 : 56;
-      ctx.fillRect(Math.floor(sx-tipW/2), Math.floor(sy-8), tipW, 14);
-      ctx.fillStyle = '#ffd93d';
-      const tipText = (npc.type === 'xiaojie') ? '✨ E 钱知' :
-                      (npc.type === 'zengzong') ? '👑 E 赵总' :
-                      (npc.type === 'xushifu') ? '📋 E 许师傅' : 'E 交谈';
-      ctx.fillText(tipText, sx, sy-5);
-      return;
-    }
-  }
-  const info = GAME.getInteractable();
-  if (info) {
-    const sx = GAME.player.x - GAME.camera.x, sy = GAME.player.y - GAME.camera.y - 24;
-    ctx.textAlign = 'center'; ctx.font = 'bold 10px Courier New';
-    ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(Math.floor(sx-22), Math.floor(sy-8), 44, 14);
-    ctx.fillStyle = '#ffd93d'; ctx.fillText('E 操作', sx, sy-5);
+  if (GAME.sprinting) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,180,50,0.5)';
+    ctx.fillRect(0, GAME.H - 80, GAME.W, 4);
+    ctx.fillStyle = '#ffb432';
+    ctx.font = 'bold 12px "Press Start 2P", monospace';
+    ctx.fillText('🏃 冲刺中!', 8, GAME.H - 88);
+    ctx.restore();
   }
 };
 
-GAME.drawTaskPanel = function() {
-  const panelX = 8;
-  const panelY = 52;
-  const panelW = 200;
-  const lineH = 22;
-  const tasks = GAME.taskList;
-  const panelH = tasks.length * lineH + 44;
-
-  ctx.fillStyle = 'rgba(0,0,0,0.78)';
-  ctx.fillRect(panelX - 2, panelY - 2, panelW, panelH);
-  ctx.strokeStyle = '#ffd93d'; ctx.lineWidth = 2;
-  ctx.strokeRect(panelX - 2, panelY - 2, panelW, panelH);
-
-  ctx.fillStyle = '#ffd93d'; ctx.font = 'bold 12px Courier New'; ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText('📋 今日工作', panelX + 4, panelY + 4);
-
-  const completed = tasks.filter(t => t.done).length;
-  ctx.fillStyle = '#aaa'; ctx.font = '10px Courier New';
-  ctx.textAlign = 'right';
-  ctx.fillText(`${completed}/${tasks.length}`, panelX + panelW - 6, panelY + 6);
-  ctx.textAlign = 'left';
-
-  ctx.font = '10px Courier New';
-  tasks.forEach((task, i) => {
-    const ty = panelY + 26 + i * lineH;
-    if (task.done) {
-      ctx.fillStyle = 'rgba(68, 204, 68, 0.15)';
-      ctx.fillRect(panelX, ty, panelW - 4, lineH - 2);
-      ctx.fillStyle = '#44cc44'; ctx.font = 'bold 12px Courier New';
-      ctx.fillText('✓', panelX + 2, ty + 2);
-      ctx.font = '10px Courier New'; ctx.fillStyle = 'rgba(200,200,200,0.45)';
-      ctx.fillText(task.text, panelX + 16, ty + 3);
-    } else {
-      ctx.fillStyle = 'rgba(255, 217, 61, 0.1)';
-      ctx.fillRect(panelX, ty, panelW - 4, lineH - 2);
-      ctx.fillStyle = '#ffd93d'; ctx.font = 'bold 12px Courier New';
-      ctx.fillText('○', panelX + 2, ty + 2);
-      ctx.font = 'bold 10px Courier New'; ctx.fillStyle = '#ffffff';
-      ctx.fillText(task.text, panelX + 16, ty + 3);
-      if (task.hint) {
-        ctx.font = '9px Courier New'; ctx.fillStyle = 'rgba(255,217,61,0.5)';
-        ctx.fillText(task.hint, panelX + 16, ty + 14);
-      }
-    }
-  });
+GAME.drawTileMarkers = function(ctx, tx, ty, tile) {
+  if (!GAME.taskList) return;
+  const active = GAME.taskList.find(t => !t.done);
+  if (!active) return;
+  let dx = -1, dy = -1;
+  if (active.targetType === 'computer') { dx = tx; dy = ty; }
+  if (dx === tx && dy === ty) {
+    const px = tx * GAME.TILE + GAME.TILE / 2;
+    const py = ty * GAME.TILE - 8;
+    ctx.save();
+    const glow = Math.sin(GAME.tick * 0.15) * 0.5 + 0.5;
+    ctx.globalAlpha = 0.6 + glow * 0.4;
+    ctx.fillStyle = '#ffdd55';
+    ctx.beginPath();
+    ctx.moveTo(px, py - 14);
+    ctx.lineTo(px - 6, py + 2);
+    ctx.lineTo(px + 6, py + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', px, py - 2);
+    ctx.restore();
+  }
 };
 
-// ==================== 游戏结束 ====================
-GAME.triggerGameOver = function(reason) {
-  if (!GAME.running) return;
-  GAME.running = false;
-  GAME.stopMusic();
-  document.getElementById('dialogBox').classList.remove('visible');
-  document.getElementById('taskMiniGame').style.display = 'none';
-  const end = document.getElementById('endScreen');
-  const title = document.getElementById('endTitle');
-  const summary = document.getElementById('endSummary');
-  end.style.display = 'flex';
-  if (reason === 'win') {
-    title.textContent = '🎉 下班啦！';
-    summary.innerHTML = `恭喜你撑到了18:00！<br>完成了 ${GAME.player.tasksDone} 项任务<br>最终血量：${Math.floor(GAME.player.hp)}<br>明天继续加油！`;
+GAME.drawDoorMarker = function(ctx) {
+  if (GAME.gameTime < 17*60) return;
+  const dx = (GAME.MAP_W - 7) * GAME.TILE + GAME.TILE / 2;
+  const dy = 8 * GAME.TILE - 20;
+  ctx.save();
+  const glow = Math.sin(GAME.tick * 0.1) * 0.5 + 0.5;
+  ctx.globalAlpha = 0.4 + glow * 0.6;
+  ctx.fillStyle = '#7fff7f';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('下班!', dx, dy);
+  ctx.restore();
+};
+
+GAME.drawNameLabel = function(ctx, entity) {
+  if (!entity.name) return;
+  const isPlayer = entity === GAME.player;
+  if (isPlayer) return;
+  ctx.save();
+  ctx.font = 'bold 9px "Press Start 2P", monospace';
+  const w = ctx.measureText(entity.name).width + 8;
+  const cx = entity.x - w / 2;
+  const cy = entity.y - 38;
+  ctx.fillStyle = 'rgba(0,0,0,0.75)';
+  ctx.fillRect(cx, cy, w, 12);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(entity.name, cx + 4, cy + 9);
+  ctx.restore();
+};
+
+GAME.drawNPCBubble = function(ctx, npc) {
+  if (npc.patrolling) {
+    ctx.save();
+    ctx.fillStyle = '#ff4444';
+    ctx.font = 'bold 12px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', npc.x, npc.y - 42);
+    ctx.restore();
+  }
+};
+
+GAME.drawInteractHint = function() {
+  const hint = document.getElementById('interactHint');
+  if (!hint) return;
+  const hit = GAME.getInteractable();
+  if (hit) {
+    hint.style.display = 'block';
+    hint.textContent = '按 E ' + hit.hint;
   } else {
-    title.textContent = '😫 被骂惨了...';
-    summary.innerHTML = `血量归零！赵经理把你骂了一顿...<br>完成了 ${GAME.player.tasksDone} 项任务<br>今天表现不太好哦~<br>要不要再试一次？`;
+    hint.style.display = 'none';
   }
 };
 
-// ==================== 启动 ====================
-GAME.start = function() {
-  document.getElementById('startScreen').style.display = 'none';
-  GAME.running = true;
-  GAME.init();
-  GAME.startMusic();
-  setTimeout(() => {
-    GAME.inDialog = true;
-    const dlg = document.getElementById('dialogBox');
-    dlg.classList.add('visible');
-    document.getElementById('portraitWrap').className = 'type-player';
-    document.getElementById('dSpeaker').textContent = '我（新人）';
-    document.getElementById('dSpeaker').style.color = '#ffd93d';
-    document.getElementById('dText').textContent = '大家好！我是今天刚入职的新人，请多关照！我会努力工作的！';
-    document.getElementById('dChoices').innerHTML = '';
-    drawPortraitOnCanvas(
-      document.getElementById('portraitCanvas').getContext('2d'),
-      'player',
-      document.getElementById('portraitCanvas').width,
-      document.getElementById('portraitCanvas').height
-    );
-  }, 600);
-  GAME.gameLoop();
+// ==================== v4.0 Canvas HUD (任务面板) ====================
+GAME.drawHUD = function() {
+  const ctx = GAME.ctx;
+  if (!ctx) return;
+  const tasks = GAME.taskList || [];
+  let y = 12;
+  ctx.save();
+  ctx.font = 'bold 10px "Press Start 2P", monospace';
+  tasks.forEach(t => {
+    const color = t.done ? '#88ff88' : '#ffaa55';
+    ctx.fillStyle = color;
+    const icon = t.priority === 'urgent' ? '🔥' : '•';
+    const timeStr = GAME.formatTaskTimeLeft(t);
+    const txt = `${icon} ${GAME.shortenType(t.targetType)} ${timeStr}${t.done?' ✓':''}`;
+    ctx.fillText(txt, 10, y);
+    y += 16;
+  });
+  ctx.restore();
 };
 
+GAME.shortenType = function(tt) {
+  const m = { computer:'💻', phone:'📞', fax:'📠', print:'🖨️', deliver:'📦', meeting:'📋', urgent:'🔥' };
+  return m[tt] || '•';
+};
+
+GAME.formatTaskTimeLeft = function(t) {
+  if (t.done) return '';
+  const left = Math.max(0, t.deadline - GAME.gameTime);
+  const m = Math.floor(left / 60), s = left % 60;
+  return `${m}:${String(s).padStart(2,'0')}`;
+};
+
+// ==================== v4.0 结局系统 (重写) ====================
+GAME.triggerGameOver = function(reason) {
+  if (GAME._endingShown) return;
+  GAME._endingShown = true;
+  GAME.running = false;
+  stopMusic();
+
+  const ed = document.getElementById('endScreen');
+  const ec = document.getElementById('endContent');
+  let title, desc, color;
+  const allDone = GAME.taskList.every(t => t.done);
+  const total = GAME.taskList.length;
+  const done = GAME.taskList.filter(t => t.done).length;
+  const affTotal = Object.values(GAME.affection).reduce((a,b)=>a+b, 0);
+
+  if (reason === 'perfect') {
+    title = '🌟 完美转正!';
+    desc = `今天所有任务都搞定!
+同事们都很喜欢你!
+钱知好感:${GAME.affection.xiaojie||0} 小美好感:${GAME.affection.receptionist||0}
+赵总对你刮目相看!`;
+    color = '#7fff7f';
+  } else if (reason === 'normal') {
+    title = '☕ 平稳通勤';
+    desc = `今天还算顺利,完成了 ${done}/${total} 个任务。
+继续加油,下次争取更好!`;
+    color = '#ffdd55';
+  } else if (reason === 'overtime') {
+    title = '⏰ 被迫加班';
+    desc = `${done}/${total} 任务没做完...
+18:10后还没下班,只能留你加班了。
+赵总表示有些失望。`;
+    color = '#ff9955';
+  } else if (reason === 'fired') {
+    title = '💀 健康透支 · 被辞退';
+    desc = `HP归零了...
+身体才是革命的本钱!
+再来一次,注意休息啊!`;
+    color = '#ff5555';
+  } else {
+    title = '🎉 游戏结束';
+    desc = `完成了 ${done}/${total} 个任务!
+总好感: ${affTotal}`;
+    color = '#ffd93d';
+  }
+
+  ec.innerHTML = '';
+  const h1 = document.createElement('h1'); h1.textContent = title; h1.style.color = color; ec.appendChild(h1);
+  const pre = document.createElement('pre'); pre.textContent = desc; pre.style.color = '#ddd'; pre.style.fontFamily = '"Press Start 2P", monospace'; pre.style.fontSize = '11px'; pre.style.whiteSpace = 'pre-wrap'; ec.appendChild(pre);
+
+  const stats = document.createElement('div');
+  stats.style.cssText = 'margin-top:16px;font-size:10px;color:#aaa;';
+  stats.innerHTML = `
+    <div>📅 第 ${GAME.day} 天 · ${GAME.playerTitle}</div>
+    <div>✅ 完成任务: ${done} / ${total}</div>
+    <div>❤️ 剩余HP: ${Math.floor(GAME.player.hp)}</div>
+    <div>⚡ 剩余精力: ${Math.floor(GAME.stamina)}</div>
+  `;
+  ec.appendChild(stats);
+
+  const moreBtns = document.createElement('div');
+  moreBtns.style.cssText = 'margin-top:20px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;';
+  if (reason !== 'fired' && GAME.day < 5) {
+    const nextBtn = document.createElement('button');
+    nextBtn.textContent = `继续上班 (第${GAME.day + 1}天)`;
+    nextBtn.onclick = () => GAME.nextDay();
+    moreBtns.appendChild(nextBtn);
+  }
+  const retryBtn = document.createElement('button');
+  retryBtn.textContent = '再来一局';
+  retryBtn.onclick = () => location.reload();
+  moreBtns.appendChild(retryBtn);
+  ec.appendChild(moreBtns);
+
+  if (reason === 'perfect' && GAME.day >= 5) {
+    const congrats = document.createElement('h2');
+    congrats.textContent = '🏆 恭喜! 你达成了完美通关!';
+    congrats.style.color = '#ffd93d';
+    congrats.style.marginTop = '16px';
+    congrats.style.textAlign = 'center';
+    ec.appendChild(congrats);
+  }
+
+  ed.classList.add('visible');
+};
+
+GAME.nextDay = function() {
+  GAME._endingShown = false;
+  document.getElementById('endScreen').classList.remove('visible');
+  GAME.day++;
+  if (GAME.day >= 3 && GAME.careerLevel < 1) {
+    GAME.careerLevel = 1; GAME.playerTitle = '专员';
+    GAME.player.maxHp += 10; GAME.player.hp = GAME.player.maxHp;
+    GAME.maxStamina += 10; GAME.stamina = GAME.maxStamina;
+    GAME.pushToast('🎉 升职为专员! HP+10 精力+10', 'success');
+  } else if (GAME.day >= 5 && GAME.careerLevel < 2) {
+    GAME.careerLevel = 2; GAME.playerTitle = '组长';
+    GAME.bossPatrolFreq = 0.7;
+    GAME.pushToast('🎉 升职为组长! 赵总视察减少30%', 'success');
+  }
+  GAME.gameTime = 9 * 60;
+  GAME.tick = 0;
+  GAME.running = true;
+  GAME.generateDailyTasks(GAME.day);
+  GAME.player.x = 480; GAME.player.y = 320;
+  GAME.startMusic();
+  GAME.gameLoop();
+  GAME.pushToast(`📅 第 ${GAME.day} 天 - ${GAME.playerTitle}`, 'success');
+};
+
+// ==================== v4.0 GAME.start (新增) ====================
+GAME.start = function() {
+  document.getElementById('startScreen').classList.remove('visible');
+  document.getElementById('topHUD').style.display = 'flex';
+  GAME.init();
+  GAME.running = true;
+  GAME.startMusic();
+  GAME.gameLoop();
+  if (GAME.day === 1 && !GAME.tutorialShown) {
+    setTimeout(() => GAME.showTutorial(), 800);
+  }
+  GAME.pushToast('📅 第 1 天 - 实习生', 'success');
+};
+
+GAME.showTutorial = function() {
+  GAME.tutorialShown = true;
+  const overlay = document.createElement('div');
+  overlay.id = 'tutorialOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-family:"Press Start 2P",monospace;';
+  const steps = [
+    { title:'🎮 基本操作', text:'WASD / 方向键: 移动\nE: 互动/对话\nSHIFT: 冲刺\n1/2/3: 游戏速度\nESC: 关闭对话框' },
+    { title:'📋 任务系统', text:'每天会有多个任务\n走到高亮设备前按 E\n超时会扣 HP 和精力\n紧急任务双倍惩罚!' },
+    { title:'🏠 生存指南', text:'💧 饮水机: 恢复 HP+精力\n☕ 咖啡: 恢复更多精力\n📦 储物柜: 随机物品\n🚪 门口: 17:55+ 按 E 下班' }
+  ];
+  let cur = 0;
+  const title = document.createElement('h2');
+  const text = document.createElement('pre');
+  text.style.whiteSpace = 'pre-wrap'; text.style.fontSize = '11px'; text.style.maxWidth = '500px'; text.style.lineHeight = '1.8';
+  const btn = document.createElement('button');
+  btn.textContent = '下一个 →';
+  btn.style.marginTop = '24px'; btn.style.padding = '12px 24px'; btn.style.fontFamily = 'inherit';
+  btn.onclick = () => {
+    cur++;
+    if (cur >= steps.length) {
+      document.body.removeChild(overlay);
+      GAME.running = true;
+      GAME.pushToast('💼 欢迎入职! 加油!', 'success');
+    } else {
+      title.textContent = steps[cur].title;
+      text.textContent = steps[cur].text;
+      btn.textContent = cur === steps.length - 1 ? '开始工作 →' : '下一个 →';
+    }
+  };
+  title.textContent = steps[cur].title;
+  text.textContent = steps[cur].text;
+  overlay.appendChild(title); overlay.appendChild(text); overlay.appendChild(btn);
+  document.body.appendChild(overlay);
+  GAME.running = false;
+};
+
+// ==================== v4.0 追加: 缺失函数修复 ====================
+
+GAME.toggleSpeed = function() {
+  const speeds = [1, 1.5, 2];
+  const idx = speeds.indexOf(GAME.speedMul);
+  GAME.speedMul = speeds[(idx + 1) % speeds.length];
+  GAME.pushToast('⏩ 游戏速度: ' + GAME.speedMul + 'x', 'info');
+};
+
+GAME.closeTutorial = function() {
+  const ov = document.getElementById('tutorialOverlay');
+  if (ov) ov.classList.remove('visible');
+  GAME.tutorialShown = true;
+  if (!GAME.running) GAME.running = true;
+};
+
+GAME.updateTopHUD = function() {
+  const p = GAME.player;
+  if (!p) return;
+  const htb = document.getElementById('hudTime');
+  const hpT = document.getElementById('hudPeriod');
+  const hpDay = document.getElementById('hudDay');
+  const hpB = document.getElementById('hpBar');
+  const hpTxt = document.getElementById('hpText');
+  const stB = document.getElementById('staminaBar');
+  const stTxt = document.getElementById('staminaText');
+  const spd = document.getElementById('hudSpeed');
+  const inv = document.getElementById('hudInventory');
+
+  if (htb) htb.textContent = '🕐 ' + GAME.getDisplayTime();
+  if (hpT) {
+    const pmap = { morning:'☀️ 上午轻松', noon:'🍱 午休', afternoon:'📈 下午忙碌', rush:'🔥 下班冲刺' };
+    hpT.textContent = pmap[GAME.currentPeriod] || '☕ 办公中';
+  }
+  if (hpDay) hpDay.textContent = 'Day' + GAME.day + ' ' + GAME.playerTitle;
+
+  if (hpB) {
+    const ratio = Math.max(0, p.hp / p.maxHp);
+    hpB.style.width = (ratio * 100) + '%';
+    hpB.classList.toggle('low', ratio < 0.2);
+  }
+  if (hpTxt) hpTxt.textContent = Math.max(0, Math.floor(p.hp)) + '/' + p.maxHp;
+
+  if (stB) {
+    const ratio = Math.max(0, GAME.stamina / GAME.maxStamina);
+    stB.style.width = (ratio * 100) + '%';
+    stB.classList.toggle('low', ratio < 0.2);
+  }
+  if (stTxt) stTxt.textContent = Math.max(0, Math.floor(GAME.stamina)) + '/' + GAME.maxStamina;
+
+  if (spd) spd.textContent = '⏩ ' + GAME.speedMul + 'x';
+
+  if (inv) {
+    inv.innerHTML = '';
+    GAME.inventory.forEach((item, i) => {
+      const el = document.createElement('div');
+      el.className = 'hud-item';
+      el.textContent = item.emoji;
+      el.title = item.name + ' - ' + item.desc + ' (按 Q)';
+      el.onclick = () => GAME.useInventoryItem(i);
+      inv.appendChild(el);
+    });
+  }
+
+  // 低血量预警闪烁
+  const hud = document.getElementById('topHUD');
+  if (hud) {
+    if (p.hp < p.maxHp * 0.2 && GAME.tick % 30 < 15) {
+      hud.classList.add('low-hp-flash');
+    } else {
+      hud.classList.remove('low-hp-flash');
+    }
+  }
+};
+
+// 修复 showTutorial 改为使用 HTML 里已有的 #tutorialOverlay
+GAME.showTutorial = function() {
+  GAME.tutorialShown = true;
+  const steps = [
+    { title:'🎮 基本操作', text:'<p><span class="key">WASD / 方向键</span> 移动角色</p><p><span class="key">E</span> 互动/对话　<span class="key">ESC</span> 关闭</p><p><span class="key">SHIFT</span> 冲刺　<span class="key">1/2/3</span> 切换倍速</p><p><span class="key">Q</span> 使用道具</p>' },
+    { title:'📋 任务系统', text:'<p>每天会有多个任务,走到高亮设备前按 <span class="key">E</span></p><p>超时扣 HP 和精力,紧急任务 <span class="key">双倍惩罚</span>!</p><p>完成任务奖励 HP + 精力</p>' },
+    { title:'🏠 生存指南', text:'<p>💧 <span class="key">饮水机</span> 恢复 HP+精力</p><p>☕ <span class="key">咖啡</span> 恢复更多精力</p><p>📦 <span class="key">储物柜</span> 随机道具 (按 Q 使用)</p><p>🚪 门口 17:55+ 按 E 打卡下班</p>' }
+  ];
+  let cur = 0;
+  const tEl = document.getElementById('tutTitle');
+  const cEl = document.getElementById('tutContent');
+  const ov = document.getElementById('tutorialOverlay');
+  const btn = ov.querySelector('.btn');
+  tEl.textContent = steps[cur].title;
+  cEl.innerHTML = steps[cur].text;
+  btn.textContent = cur === steps.length - 1 ? '开始工作 →' : '下一个 →';
+  btn.onclick = () => {
+    cur++;
+    if (cur >= steps.length) {
+      GAME.closeTutorial();
+    } else {
+      tEl.textContent = steps[cur].title;
+      cEl.innerHTML = steps[cur].text;
+      btn.textContent = cur === steps.length - 1 ? '开始工作 →' : '下一个 →';
+    }
+  };
+  ov.classList.add('visible');
+  GAME.running = false;
+};
+
+// 确保 closeTutorial 恢复 running
+const _origCloseTutorial = GAME.closeTutorial;
+GAME.closeTutorial = function() {
+  const ov = document.getElementById('tutorialOverlay');
+  if (ov) ov.classList.remove('visible');
+  GAME.tutorialShown = true;
+  if (!GAME.running) GAME.running = true;
+  GAME.pushToast('💼 欢迎入职! 加油!', 'success');
+};
+
+// 在 gameLoop 里加 updateTopHUD 调用和修复 topHUD visible
+GAME.gameLoop = function() {
+  if (!GAME.running) return;
+  GAME.tick++;
+  GAME.update();
+  GAME.render();
+  GAME.updateTopHUD();
+  requestAnimationFrame(GAME.gameLoop);
+};
+
+// 修复 GAME.start 里的 topHUD visible 切换
+GAME.start = function() {
+  document.getElementById('startScreen').classList.remove('visible');
+  const th = document.getElementById('topHUD');
+  th.classList.add('visible');
+  GAME.init();
+  GAME.running = true;
+  GAME.startMusic();
+  GAME.gameLoop();
+  if (GAME.day === 1 && !GAME.tutorialShown) {
+    setTimeout(() => GAME.showTutorial(), 800);
+  }
+  GAME.pushToast('📅 第 1 天 - 实习生', 'success');
+};
+
+// 补充 nextDay 里的 topHUD 重置
+GAME.nextDay = function() {
+  document.getElementById('endScreen').classList.remove('visible');
+  const th = document.getElementById('topHUD');
+  th.classList.add('visible');
+  GAME._endingShown = false;
+  GAME.day++;
+  if (GAME.day >= 3 && GAME.careerLevel < 1) {
+    GAME.careerLevel = 1; GAME.playerTitle = '专员';
+    GAME.player.maxHp += 10; GAME.player.hp = GAME.player.maxHp;
+    GAME.maxStamina += 10; GAME.stamina = GAME.maxStamina;
+    GAME.pushToast('🎉 升职为专员! HP+10 精力+10', 'success');
+  } else if (GAME.day >= 5 && GAME.careerLevel < 2) {
+    GAME.careerLevel = 2; GAME.playerTitle = '组长';
+    GAME.bossPatrolFreq = 0.7;
+    GAME.pushToast('🎉 升职为组长! 赵总视察减少30%', 'success');
+  }
+  GAME.gameTime = 9 * 60;
+  GAME.tick = 0;
+  GAME.running = true;
+  GAME.generateDailyTasks(GAME.day);
+  GAME.player.x = 480; GAME.player.y = 320;
+  GAME.startMusic();
+  GAME.gameLoop();
+  GAME.pushToast('📅 第 ' + GAME.day + ' 天 - ' + GAME.playerTitle, 'success');
+};
+
+// 全局暴露
 window.game = GAME;
 window.GAME = GAME;
-console.log('[Game] Loaded successfully. Start button ready.');
+console.log('[Game v4.0] Loaded successfully');

@@ -2,58 +2,108 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>入职第一天 - 像素办公模拟器</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>入职第一天 - 像素办公模拟器 v4.0</title>
 <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
 body {
   background: #1a1a2e;
   color: #eee;
-  font-family: 'Courier New', monospace;
-  overflow: hidden;
-  height: 100vh;
+  font-family: 'Courier New', 'Microsoft YaHei', monospace;
   display: flex;
   justify-content: center;
   align-items: center;
+  touch-action: none;
 }
-#gameWrap { position: relative; width: 100%; height: 100%; max-width: 1280px; max-height: 720px; }
+#gameWrap { position: relative; width: 100vw; height: 100vh; max-width: 1280px; max-height: 720px; }
 canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #87ceeb; }
+
+/* ===== 开始界面 ===== */
 #startScreen, #endScreen {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(0,0,0,0.92); display: flex; flex-direction: column;
+  background: rgba(0,0,0,0.94); display: flex; flex-direction: column;
   justify-content: center; align-items: center; z-index: 100; text-align: center;
+  padding: 20px;
 }
-#startScreen h1, #endScreen h1 {
-  font-size: 44px; color: #ffd93d; text-shadow: 4px 4px 0 #6b3f00; margin-bottom: 20px; letter-spacing: 4px;
+#startScreen h1 {
+  font-size: clamp(28px, 5vw, 48px); color: #ffd93d; text-shadow: 4px 4px 0 #6b3f00;
+  margin-bottom: 8px; letter-spacing: 4px;
 }
-#startScreen p, #endScreen p { font-size: 15px; color: #ccc; margin: 6px 0; line-height: 1.6; }
+#startScreen .subtitle { color: #aaa; font-size: 14px; margin-bottom: 24px; }
+.difficulty-row { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; justify-content: center; }
+.diff-card {
+  width: clamp(120px, 22vw, 160px); padding: 18px 10px;
+  background: #2a2a4a; border: 3px solid #4a4a6a; cursor: pointer;
+  transition: all 0.15s; font-family: inherit; color: #fff;
+}
+.diff-card:hover, .diff-card.active {
+  border-color: #ffd93d; background: #3a3a5a; transform: translateY(-2px);
+}
+.diff-card.active { box-shadow: 0 0 12px rgba(255,217,61,0.4); }
+.diff-card .emoji { font-size: 28px; margin-bottom: 6px; display: block; }
+.diff-card .name { font-size: 14px; font-weight: bold; color: #ffd93d; margin-bottom: 4px; }
+.diff-card .desc { font-size: 11px; color: #aaa; line-height: 1.4; }
+
+.tips { font-size: 12px; color: #888; line-height: 1.8; margin-bottom: 16px; max-width: 500px; }
+.tips b { color: #ffd93d; }
 .btn {
-  margin-top: 30px; padding: 15px 50px; font-size: 20px; font-family: inherit;
+  margin-top: 16px; padding: 14px 48px; font-size: 18px; font-family: inherit;
   background: #ffd93d; color: #1a1a2e; border: none; cursor: pointer; font-weight: bold;
   box-shadow: 4px 4px 0 #6b3f00; transition: transform 0.1s;
 }
 .btn:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #6b3f00; }
 .btn:active { transform: translate(4px, 4px); box-shadow: none; }
 
+/* ===== 顶部 HUD 条 ===== */
+#topHUD {
+  position: absolute; top: 0; left: 0; width: 100%; height: 44px;
+  background: rgba(10,10,20,0.88); border-bottom: 2px solid #ffd93d;
+  display: none; align-items: center; padding: 0 10px; gap: 10px;
+  z-index: 40; font-size: 12px;
+}
+#topHUD.visible { display: flex; }
+.hud-time { color: #ffd93d; font-weight: bold; font-size: 14px; min-width: 78px; }
+.hud-bar-wrap { display: flex; flex-direction: column; gap: 2px; flex: 1; max-width: 260px; }
+.hud-bar-label { font-size: 10px; color: #aaa; }
+.hud-bar { height: 10px; background: #333; border-radius: 2px; overflow: hidden; position: relative; }
+.hud-bar-fill { height: 100%; transition: width 0.3s; }
+.hud-bar-fill.hp { background: linear-gradient(90deg, #44cc44, #22aa22); }
+.hud-bar-fill.hp.low { background: linear-gradient(90deg, #cc3333, #ff4444); animation: warnPulse 0.6s infinite; }
+.hud-bar-fill.stamina { background: linear-gradient(90deg, #4488ff, #2266dd); }
+.hud-bar-fill.stamina.low { background: linear-gradient(90deg, #ccaa22, #ffcc00); animation: warnPulse 0.6s infinite; }
+@keyframes warnPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+.hud-speed {
+  padding: 3px 8px; background: #3a3a5a; border: 1px solid #666;
+  font-size: 11px; color: #ffd93d; cursor: pointer; white-space: nowrap;
+}
+.hud-speed:hover { border-color: #ffd93d; }
+.hud-period { font-size: 11px; color: #88ccff; white-space: nowrap; }
+.hud-day { font-size: 11px; color: #d4a93e; white-space: nowrap; }
+.hud-inventory { display: flex; gap: 4px; }
+.hud-item {
+  width: 28px; height: 28px; background: #3a3a5a; border: 1px solid #666;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; cursor: pointer; position: relative;
+}
+.hud-item:hover { border-color: #ffd93d; }
+.hud-item .count { position: absolute; bottom: 0; right: 1px; font-size: 9px; color: #ffd93d; }
+
+/* ===== 对话框 ===== */
 #dialogBox {
   position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
   width: 82%; max-width: 860px; height: auto;
   background: rgba(26, 26, 46, 0.96);
   border: 3px solid #ffd93d; padding: 0; display: none; z-index: 50;
-  color: #fff;
-  flex-direction: row;
-  border-radius: 4px;
-  overflow: hidden;
+  color: #fff; flex-direction: row; border-radius: 4px; overflow: hidden;
 }
 #dialogBox.visible { display: flex; }
 #portraitWrap {
   width: 168px; height: 216px;
   background: #1a1a2e;
   display: flex; justify-content: center; align-items: center;
-  border-right: 3px solid #ffd93d;
-  flex-shrink: 0;
-  position: relative;
-  overflow: hidden;
+  border-right: 3px solid #ffd93d; flex-shrink: 0;
+  position: relative; overflow: hidden;
 }
 #portraitWrap::before {
   content: ''; position: absolute; inset: 0;
@@ -61,139 +111,175 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
   pointer-events: none; z-index: 2;
 }
 #portraitWrap::after {
-  content: ''; position: absolute;
-  left: 4px; top: 4px; right: 4px; bottom: 4px;
-  border: 1px solid rgba(255,217,61,0.4);
-  border-radius: 2px; pointer-events: none; z-index: 3;
-}
-#portraitWrap.type-xiaojie {
-  background: linear-gradient(180deg, #4a2a3a 0%, #2a1a2a 100%);
-  border-right-color: #ff88aa;
-}
-#portraitWrap.type-xushifu {
-  background: linear-gradient(180deg, #3a2a1a 0%, #2a1a0a 100%);
-  border-right-color: #ffcc88;
-}
-#portraitWrap.type-zengzong {
-  background: linear-gradient(180deg, #2a2a3a 0%, #1a1a28 100%);
-  border-right-color: #d4a93e;
-}
-#portraitWrap.type-receptionist {
-  background: linear-gradient(180deg, #2a3a4a 0%, #1a2830 100%);
-  border-right-color: #88ccff;
+  content: ''; position: absolute; left: 4px; top: 4px; right: 4px; bottom: 4px;
+  border: 1px solid rgba(255,217,61,0.4); border-radius: 2px; pointer-events: none; z-index: 3;
 }
 #portraitCanvas {
   width: 160px; height: 208px;
   image-rendering: pixelated; image-rendering: crisp-edges;
   position: relative; z-index: 1;
 }
-.dialogContent {
-  flex: 1;
-  padding: 14px 18px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-#dialogBox .speaker {
-  color: #ffd93d; font-weight: bold; margin-bottom: 8px; font-size: 18px;
-  letter-spacing: 1px;
-}
-#dialogBox .text {
-  font-size: 15px; line-height: 1.6; margin-bottom: 12px; color: #eee;
-}
+.dialogContent { flex: 1; padding: 14px 18px; display: flex; flex-direction: column; justify-content: flex-start; }
+#dialogBox .speaker { color: #ffd93d; font-weight: bold; margin-bottom: 8px; font-size: 18px; letter-spacing: 1px; }
+#dialogBox .text { font-size: 15px; line-height: 1.6; margin-bottom: 12px; color: #eee; }
 #dialogBox .choices button {
   display: block; width: 100%; margin: 4px 0; padding: 10px 12px;
   background: #2a2a4a; color: #fff; border: 2px solid #4a4a6a;
-  font-family: inherit; font-size: 14px; cursor: pointer; text-align: left;
-  transition: all 0.15s;
+  font-family: inherit; font-size: 14px; cursor: pointer; text-align: left; transition: all 0.15s;
 }
 #dialogBox .choices button:hover { background: #ffd93d; color: #1a1a2e; border-color: #ffd93d; font-weight: bold; }
 #dialogBox .close-hint { text-align: right; color: #888; font-size: 12px; margin-top: 8px; }
 
+/* ===== 任务小游戏 ===== */
 #taskMiniGame {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   background: rgba(0,0,0,0.85); display: none; z-index: 60;
   justify-content: center; align-items: center;
 }
-.mini-panel { background: #2a2a4e; border: 3px solid #ffd93d; padding: 30px; max-width: 600px; text-align: center; }
-.mini-panel h2 { color: #ffd93d; margin-bottom: 20px; font-size: 24px; }
-.mini-panel .question { font-size: 18px; margin-bottom: 15px; line-height: 1.5; }
+#taskMiniGame.visible { display: flex; }
+.mini-panel { background: #2a2a4e; border: 3px solid #ffd93d; padding: 24px; max-width: 520px; text-align: center; margin: 10px; }
+.mini-panel h2 { color: #ffd93d; margin-bottom: 14px; font-size: 20px; }
+.mini-panel .question { font-size: 15px; margin-bottom: 12px; line-height: 1.5; }
 .mini-panel .options button {
-  display: block; width: 100%; margin: 8px 0; padding: 12px;
+  display: block; width: 100%; margin: 6px 0; padding: 10px;
   background: #3a3a5e; color: #fff; border: 2px solid #fff;
-  font-family: inherit; font-size: 15px; cursor: pointer;
+  font-family: inherit; font-size: 14px; cursor: pointer;
 }
 .mini-panel .options button:hover { background: #ffd93d; color: #1a1a2e; border-color: #ffd93d; }
+.mini-panel .timer-bar { height: 8px; background: #333; margin-bottom: 12px; overflow: hidden; }
+.mini-panel .timer-bar-fill { height: 100%; background: #ffd93d; transition: width 0.1s linear; }
 
+/* ===== Toast ===== */
 #toast {
-  position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
-  background: rgba(255,0,0,0.9); color: #fff; padding: 15px 30px; font-size: 18px;
+  position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,0,0,0.9); color: #fff; padding: 12px 24px; font-size: 15px;
   z-index: 70; display: none; border: 2px solid #fff; box-shadow: 0 0 20px rgba(255,0,0,0.5);
 }
 #toast.success { background: rgba(0, 200, 100, 0.9); border-color: #8fff8f; }
 #toast.warning { background: rgba(255, 180, 0, 0.9); border-color: #ffd93d; color: #1a1a2e; }
+#toast.info { background: rgba(80, 160, 255, 0.9); border-color: #88ccff; }
 
-/* 手机虚拟按键 */
+/* ===== 新手教程 ===== */
+#tutorialOverlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.85); display: none; z-index: 90;
+  justify-content: center; align-items: center;
+}
+#tutorialOverlay.visible { display: flex; }
+.tutorial-card {
+  background: #2a2a4e; border: 3px solid #ffd93d; padding: 24px;
+  max-width: 480px; text-align: center; margin: 10px;
+}
+.tutorial-card h3 { color: #ffd93d; margin-bottom: 14px; font-size: 20px; }
+.tutorial-card p { font-size: 14px; line-height: 1.8; color: #ddd; margin-bottom: 16px; text-align: left; }
+.tutorial-card .key { color: #ffd93d; font-weight: bold; }
+
+/* ===== 手机虚拟按键 ===== */
 #mobileControls {
-  position: absolute; bottom: 0; left: 0; width: 100%; height: 220px;
+  position: absolute; bottom: 0; left: 0; width: 100%; height: 200px;
   display: none; z-index: 55; pointer-events: none;
 }
 .is-touch #mobileControls { display: block; }
-.dpad {
-  position: absolute; bottom: 20px; left: 20px; width: 160px; height: 160px;
-  pointer-events: auto;
-}
+.dpad { position: absolute; bottom: 16px; left: 16px; width: 150px; height: 150px; pointer-events: auto; }
 .dpad button {
-  position: absolute; width: 52px; height: 52px;
+  position: absolute; width: 48px; height: 48px;
   background: rgba(255,217,61,0.85); border: 3px solid #6b3f00;
-  color: #1a1a2e; font-size: 22px; font-weight: bold;
-  border-radius: 10px; cursor: pointer;
-  box-shadow: 0 4px 0 #6b3f00; user-select: none; -webkit-user-select: none;
-  touch-action: none;
+  color: #1a1a2e; font-size: 20px; font-weight: bold; border-radius: 10px;
+  box-shadow: 0 4px 0 #6b3f00; user-select: none; -webkit-user-select: none; touch-action: none;
 }
 .dpad button:active { transform: translateY(2px); box-shadow: 0 2px 0 #6b3f00; background: #ffd93d; }
-.dpad .up    { top: 0;    left: 54px; }
-.dpad .down  { bottom: 0; left: 54px; }
-.dpad .left  { top: 54px; left: 0; }
-.dpad .right { top: 54px; right: 0; }
-.action-btns {
-  position: absolute; bottom: 30px; right: 20px;
-  pointer-events: auto;
-}
+.dpad .up    { top: 0;    left: 51px; }
+.dpad .down  { bottom: 0; left: 51px; }
+.dpad .left  { top: 51px; left: 0; }
+.dpad .right { top: 51px; right: 0; }
+.action-btns { position: absolute; bottom: 20px; right: 16px; pointer-events: auto; }
 .action-btns button {
-  width: 68px; height: 68px; border-radius: 50%;
+  width: 62px; height: 62px; border-radius: 50%;
   background: rgba(255,217,61,0.9); border: 3px solid #6b3f00;
-  color: #1a1a2e; font-size: 18px; font-weight: bold;
-  box-shadow: 0 4px 0 #6b3f00; user-select: none; -webkit-user-select: none;
-  touch-action: none; margin-left: 12px;
+  color: #1a1a2e; font-size: 16px; font-weight: bold;
+  box-shadow: 0 4px 0 #6b3f00; user-select: none; -webkit-user-select: none; touch-action: none; margin-left: 8px;
 }
 .action-btns button:active { transform: translateY(2px); box-shadow: 0 2px 0 #6b3f00; }
 .action-btns .btn-e   { background: rgba(100,200,100,0.95); }
-.action-btns .btn-esc { background: rgba(255,120,120,0.95); width: 50px; height: 50px; font-size: 14px; }
+.action-btns .btn-esc { background: rgba(255,120,120,0.95); width: 46px; height: 46px; font-size: 12px; }
+.action-btns .btn-run { background: rgba(150,150,255,0.9); width: 46px; height: 46px; font-size: 11px; }
+
 @media (hover: none) and (pointer: coarse) {
   #mobileControls { display: block; }
+  #topHUD { height: 40px; font-size: 11px; }
+  #topHUD .hud-bar-wrap { max-width: 150px; }
 }
+
+/* ===== 结束界面 ===== */
+#endScreen { padding: 20px; }
+#endScreen h1 {
+  font-size: clamp(26px, 4.5vw, 40px); color: #ffd93d; text-shadow: 3px 3px 0 #6b3f00;
+  margin-bottom: 16px; letter-spacing: 3px;
+}
+#endScreen .end-stats {
+  background: #2a2a4a; border: 2px solid #4a4a6a; padding: 16px 24px; margin-bottom: 20px;
+  font-size: 14px; line-height: 2; text-align: left;
+}
+#endScreen .end-stats b { color: #ffd93d; }
+.end-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* ===== 低血量预警闪烁 ===== */
+.low-hp-flash { animation: redFlash 0.5s infinite; }
+@keyframes redFlash { 0%,100% { background: rgba(0,0,0,0.88); } 50% { background: rgba(200,0,0,0.88); } }
 </style>
 </head>
 <body>
 <div id="gameWrap">
   <canvas id="game" width="640" height="400"></canvas>
-  
+
+  <!-- 顶部 HUD -->
+  <div id="topHUD">
+    <span class="hud-time" id="hudTime">🕐 09:00</span>
+    <span class="hud-period" id="hudPeriod">☀️ 上午轻松</span>
+    <div class="hud-bar-wrap">
+      <div class="hud-bar-label">❤️ HP <span id="hpText">100/100</span></div>
+      <div class="hud-bar"><div class="hud-bar-fill hp" id="hpBar" style="width:100%"></div></div>
+    </div>
+    <div class="hud-bar-wrap">
+      <div class="hud-bar-label">⚡ 精力 <span id="staminaText">100/100</span></div>
+      <div class="hud-bar"><div class="hud-bar-fill stamina" id="staminaBar" style="width:100%"></div></div>
+    </div>
+    <span class="hud-day" id="hudDay">Day1 实习生</span>
+    <span class="hud-speed" id="hudSpeed" onclick="GAME.toggleSpeed()">⏩ 1x</span>
+    <div class="hud-inventory" id="hudInventory"></div>
+  </div>
+
+  <!-- 开始界面 -->
   <div id="startScreen">
     <h1>入职第一天</h1>
-    <p>🎮 像素风上班族模拟器</p>
-    <p>—————————————</p>
-    <p><b>WASD / 方向键</b> 移动角色</p>
-    <p><b>E 键</b> 与NPC/物品交互</p>
-    <p><b>ESC</b> 关闭对话框</p>
-    <p>—————————————</p>
-    <p>📋 完成工位上的日常工作</p>
-    <p>💔 没完成任务会扣血！</p>
-    <p>🏃 血量归零被领导骂惨</p>
-    <p>🕐 坚持到18:00打卡下班吧！</p>
-    <button class="btn" onclick="game.start()">开始上班</button>
+    <p class="subtitle">🎮 像素风上班族模拟器 v4.0</p>
+    <p style="color:#ccc; margin-bottom:8px;">选择难度开始你的职场第一天</p>
+    <div class="difficulty-row">
+      <button class="diff-card" data-diff="easy" onclick="selectDiff(this)">
+        <span class="emoji">🐟</span>
+        <span class="name">休闲摸鱼</span>
+        <span class="desc">HP/精力更高<br>惩罚更轻</span>
+      </button>
+      <button class="diff-card active" data-diff="normal" onclick="selectDiff(this)">
+        <span class="emoji">💼</span>
+        <span class="name">标准入职</span>
+        <span class="desc">原版挑战<br>适合新手</span>
+      </button>
+      <button class="diff-card" data-diff="hard" onclick="selectDiff(this)">
+        <span class="emoji">🔥</span>
+        <span class="name">卷王地狱</span>
+        <span class="desc">高压高回报<br>老板巡视勤</span>
+      </button>
+    </div>
+    <div class="tips">
+      <b>WASD / 方向键</b> 移动 &nbsp;|&nbsp; <b>Shift</b> 冲刺<br>
+      <b>E</b> 与NPC/物品交互 &nbsp;|&nbsp; <b>ESC</b> 关闭弹窗<br>
+      <b>1/2/3</b> 切换倍速 (1x/1.5x/2x) &nbsp;|&nbsp; <b>Q</b> 使用道具
+    </div>
+    <button class="btn" onclick="GAME.start()">开始上班</button>
   </div>
-  
+
+  <!-- 对话框 -->
   <div id="dialogBox">
     <div id="portraitWrap">
       <canvas id="portraitCanvas" width="84" height="108"></canvas>
@@ -205,16 +291,30 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
       <div class="close-hint">按 ESC 关闭</div>
     </div>
   </div>
-  
+
+  <!-- 任务小游戏 -->
   <div id="taskMiniGame"></div>
   <div id="toast"></div>
-  
+
+  <!-- 新手教程 -->
+  <div id="tutorialOverlay">
+    <div class="tutorial-card">
+      <h3 id="tutTitle">📖 新手指南</h3>
+      <div id="tutContent"></div>
+      <button class="btn" onclick="GAME.closeTutorial()">知道了！</button>
+    </div>
+  </div>
+
+  <!-- 结束界面 -->
   <div id="endScreen" style="display:none;">
     <h1 id="endTitle"></h1>
-    <p id="endSummary"></p>
-    <button class="btn" onclick="location.reload()">再上一天</button>
+    <div class="end-stats" id="endStats"></div>
+    <div class="end-buttons">
+      <button class="btn" id="endContinueBtn" style="display:none;" onclick="GAME.nextDay()">继续上班</button>
+      <button class="btn" onclick="location.reload()">重新开始</button>
+    </div>
   </div>
-  
+
   <!-- 手机虚拟按键 -->
   <div id="mobileControls">
     <div class="dpad">
@@ -224,14 +324,22 @@ canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering:
       <button class="right" data-key="arrowright">▶</button>
     </div>
     <div class="action-btns">
+      <button class="btn-run" data-key="shift">跑</button>
       <button class="btn-esc" data-key="escape">ESC</button>
       <button class="btn-e" data-key="e">E</button>
     </div>
   </div>
 </div>
 
-<script src="game.js?v=3.1"></script>
+<script src="game.js?v=4.0"></script>
+<script>
+let _selectedDiff = 'normal';
+function selectDiff(btn) {
+  document.querySelectorAll('.diff-card').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  _selectedDiff = btn.dataset.diff;
+}
+window.selectDiff = selectDiff;
+</script>
 </body>
 </html>
-
-
