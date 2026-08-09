@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>入职第一天 - 像素办公模拟器</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #1a1a2e;
+  color: #eee;
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+#gameWrap { position: relative; width: 100%; height: 100%; max-width: 1280px; max-height: 720px; }
+canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #87ceeb; }
+#startScreen, #endScreen {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.92); display: flex; flex-direction: column;
+  justify-content: center; align-items: center; z-index: 100; text-align: center;
+}
+#startScreen h1, #endScreen h1 {
+  font-size: 44px; color: #ffd93d; text-shadow: 4px 4px 0 #6b3f00; margin-bottom: 20px; letter-spacing: 4px;
+}
+#startScreen p, #endScreen p { font-size: 15px; color: #ccc; margin: 6px 0; line-height: 1.6; }
+.btn {
+  margin-top: 30px; padding: 15px 50px; font-size: 20px; font-family: inherit;
+  background: #ffd93d; color: #1a1a2e; border: none; cursor: pointer; font-weight: bold;
+  box-shadow: 4px 4px 0 #6b3f00; transition: transform 0.1s;
+}
+.btn:hover { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #6b3f00; }
+.btn:active { transform: translate(4px, 4px); box-shadow: none; }
+
+#dialogBox {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+  width: 82%; max-width: 860px; height: auto;
+  background: rgba(26, 26, 46, 0.96);
+  border: 3px solid #ffd93d; padding: 0; display: none; z-index: 50;
+  color: #fff;
+  flex-direction: row;
+  border-radius: 4px;
+  overflow: hidden;
+}
+#dialogBox.visible { display: flex; }
+#portraitWrap {
+  width: 168px; height: 216px;
+  background: linear-gradient(180deg, #2a2a4e 0%, #1a1a2e 100%);
+  display: flex; justify-content: center; align-items: flex-end;
+  border-right: 2px solid #4a4a6a;
+  flex-shrink: 0;
+  position: relative;
+}
+#portraitCanvas {
+  width: 168px; height: 216px;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+}
+.dialogContent {
+  flex: 1;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+#dialogBox .speaker {
+  color: #ffd93d; font-weight: bold; margin-bottom: 8px; font-size: 18px;
+  letter-spacing: 1px;
+}
+#dialogBox .text {
+  font-size: 15px; line-height: 1.6; margin-bottom: 12px; color: #eee;
+}
+#dialogBox .choices button {
+  display: block; width: 100%; margin: 4px 0; padding: 10px 12px;
+  background: #2a2a4a; color: #fff; border: 2px solid #4a4a6a;
+  font-family: inherit; font-size: 14px; cursor: pointer; text-align: left;
+  transition: all 0.15s;
+}
+#dialogBox .choices button:hover { background: #ffd93d; color: #1a1a2e; border-color: #ffd93d; font-weight: bold; }
+#dialogBox .close-hint { text-align: right; color: #888; font-size: 12px; margin-top: 8px; }
+
+#taskMiniGame {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.85); display: none; z-index: 60;
+  justify-content: center; align-items: center;
+}
+.mini-panel { background: #2a2a4e; border: 3px solid #ffd93d; padding: 30px; max-width: 600px; text-align: center; }
+.mini-panel h2 { color: #ffd93d; margin-bottom: 20px; font-size: 24px; }
+.mini-panel .question { font-size: 18px; margin-bottom: 15px; line-height: 1.5; }
+.mini-panel .options button {
+  display: block; width: 100%; margin: 8px 0; padding: 12px;
+  background: #3a3a5e; color: #fff; border: 2px solid #fff;
+  font-family: inherit; font-size: 15px; cursor: pointer;
+}
+.mini-panel .options button:hover { background: #ffd93d; color: #1a1a2e; border-color: #ffd93d; }
+
+#toast {
+  position: absolute; top: 100px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,0,0,0.9); color: #fff; padding: 15px 30px; font-size: 18px;
+  z-index: 70; display: none; border: 2px solid #fff; box-shadow: 0 0 20px rgba(255,0,0,0.5);
+}
+#toast.success { background: rgba(0, 200, 100, 0.9); border-color: #8fff8f; }
+#toast.warning { background: rgba(255, 180, 0, 0.9); border-color: #ffd93d; color: #1a1a2e; }
+
+/* 手机虚拟按键 */
+#mobileControls {
+  position: absolute; bottom: 0; left: 0; width: 100%; height: 220px;
+  display: none; z-index: 55; pointer-events: none;
+}
+.is-touch #mobileControls { display: block; }
+.dpad {
+  position: absolute; bottom: 20px; left: 20px; width: 160px; height: 160px;
+  pointer-events: auto;
+}
+.dpad button {
+  position: absolute; width: 52px; height: 52px;
+  background: rgba(255,217,61,0.85); border: 3px solid #6b3f00;
+  color: #1a1a2e; font-size: 22px; font-weight: bold;
+  border-radius: 10px; cursor: pointer;
+  box-shadow: 0 4px 0 #6b3f00; user-select: none; -webkit-user-select: none;
+  touch-action: none;
+}
+.dpad button:active { transform: translateY(2px); box-shadow: 0 2px 0 #6b3f00; background: #ffd93d; }
+.dpad .up    { top: 0;    left: 54px; }
+.dpad .down  { bottom: 0; left: 54px; }
+.dpad .left  { top: 54px; left: 0; }
+.dpad .right { top: 54px; right: 0; }
+.action-btns {
+  position: absolute; bottom: 30px; right: 20px;
+  pointer-events: auto;
+}
+.action-btns button {
+  width: 68px; height: 68px; border-radius: 50%;
+  background: rgba(255,217,61,0.9); border: 3px solid #6b3f00;
+  color: #1a1a2e; font-size: 18px; font-weight: bold;
+  box-shadow: 0 4px 0 #6b3f00; user-select: none; -webkit-user-select: none;
+  touch-action: none; margin-left: 12px;
+}
+.action-btns button:active { transform: translateY(2px); box-shadow: 0 2px 0 #6b3f00; }
+.action-btns .btn-e   { background: rgba(100,200,100,0.95); }
+.action-btns .btn-esc { background: rgba(255,120,120,0.95); width: 50px; height: 50px; font-size: 14px; }
+@media (hover: none) and (pointer: coarse) {
+  #mobileControls { display: block; }
+}
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <canvas id="game" width="640" height="400"></canvas>
+  
+  <div id="startScreen">
+    <h1>入职第一天</h1>
+    <p>🎮 像素风上班族模拟器</p>
+    <p>—————————————</p>
+    <p><b>WASD / 方向键</b> 移动角色</p>
+    <p><b>E 键</b> 与NPC/物品交互</p>
+    <p><b>ESC</b> 关闭对话框</p>
+    <p>—————————————</p>
+    <p>📋 完成工位上的日常工作</p>
+    <p>💔 没完成任务会扣血！</p>
+    <p>🏃 血量归零被领导骂惨</p>
+    <p>🕐 坚持到18:00打卡下班吧！</p>
+    <button class="btn" onclick="game.start()">开始上班</button>
+  </div>
+  
+  <div id="dialogBox">
+    <div id="portraitWrap">
+      <canvas id="portraitCanvas" width="84" height="108"></canvas>
+    </div>
+    <div class="dialogContent">
+      <div class="speaker" id="dSpeaker"></div>
+      <div class="text" id="dText"></div>
+      <div class="choices" id="dChoices"></div>
+      <div class="close-hint">按 ESC 关闭</div>
+    </div>
+  </div>
+  
+  <div id="taskMiniGame"></div>
+  <div id="toast"></div>
+  
+  <div id="endScreen" style="display:none;">
+    <h1 id="endTitle"></h1>
+    <p id="endSummary"></p>
+    <button class="btn" onclick="location.reload()">再上一天</button>
+  </div>
+  
+  <!-- 手机虚拟按键 -->
+  <div id="mobileControls">
+    <div class="dpad">
+      <button class="up" data-key="arrowup">▲</button>
+      <button class="down" data-key="arrowdown">▼</button>
+      <button class="left" data-key="arrowleft">◀</button>
+      <button class="right" data-key="arrowright">▶</button>
+    </div>
+    <div class="action-btns">
+      <button class="btn-esc" data-key="escape">ESC</button>
+      <button class="btn-e" data-key="e">E</button>
+    </div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
