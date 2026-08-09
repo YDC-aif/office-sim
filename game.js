@@ -147,6 +147,12 @@ const GAME = {
   activeTask: null,
   activeTaskGlowTimer: 0
 };
+if (typeof canvas !== "undefined" && canvas) {
+  GAME.canvas = canvas;
+  GAME.ctx = ctx;
+  GAME.W = canvas.width;
+  GAME.H = canvas.height;
+}
 
 // ==================== 地图生成 (完全保留) ====================
 GAME.generateMap = function() {
