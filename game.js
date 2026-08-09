@@ -813,7 +813,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
   // 裤子 (赵总和许师傅用西裤颜色)
   let pantColor = '#5a5a6a', pantHighlight = '#7a7a8a';
   if (type === 'zengzong') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
-  else if (type === 'xushifu') { pantColor = '#4a3a2a'; pantHighlight = '#6a5a4a'; }
+  else if (type === 'xushifu') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
   ctx.fillStyle = pantColor;
   ctx.fillRect(px+6, py+22, 5, 7); ctx.fillRect(px+13, py+22, 5, 7);
   ctx.fillStyle = '#1a1a2a';
@@ -855,17 +855,24 @@ GAME.drawNPC = function(ctx, npc, tick) {
     // 领带结
     ctx.fillStyle = '#8a1a2a'; ctx.fillRect(px+10, py+11, 4, 2);
   } else if (type === 'xushifu') {
-    // 许师傅: 灰色西装外套 + 浅色衬衫
-    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(px+4, py+11, 2, 10);
+    // 许师傅: 白衬衫 + 淡蓝马甲 + 红色蝴蝶结 (优雅知性)
+    // 淡蓝马甲外层
+    ctx.fillStyle = '#6a9abc'; ctx.fillRect(px+4, py+11, 2, 10);
     ctx.fillRect(px+18, py+11, 2, 10);
-    ctx.fillStyle = '#2a1a0a'; ctx.fillRect(px+5, py+11, 1, 10);
+    ctx.fillStyle = '#4a7a9c'; ctx.fillRect(px+5, py+11, 1, 10);
     ctx.fillRect(px+18, py+11, 1, 10);
-    // 衬衫
-    ctx.fillStyle = '#e0d4c0'; ctx.fillRect(px+9, py+11, 6, 4);
-    ctx.fillStyle = '#c0b4a0'; ctx.fillRect(px+9, py+12, 6, 1);
-    // 深棕领带
-    ctx.fillStyle = '#3a2a0a'; ctx.fillRect(px+11, py+12, 2, 7);
-    ctx.fillStyle = '#5a4a2a'; ctx.fillRect(px+11, py+13, 2, 5);
+    // 白衬衫内搭
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(px+8, py+11, 8, 4);
+    ctx.fillStyle = '#e8e8e8'; ctx.fillRect(px+8, py+12, 8, 1);
+    // 淡蓝马甲主体 (覆盖在衬衫外面，露出领口)
+    ctx.fillStyle = '#a8cce0'; ctx.fillRect(px+7, py+13, 10, 8);
+    ctx.fillStyle = '#88b4d4'; ctx.fillRect(px+7, py+13, 1, 8);
+    ctx.fillRect(px+16, py+13, 1, 8);
+    // 红色蝴蝶结 (领口)
+    ctx.fillStyle = '#d4446a'; ctx.fillRect(px+9, py+12, 6, 1);
+    ctx.fillRect(px+8, py+13, 1, 3); ctx.fillRect(px+15, py+13, 1, 3);
+    ctx.fillRect(px+11, py+13, 2, 3);
+    ctx.fillStyle = '#ff6688'; ctx.fillRect(px+11, py+13, 2, 1);
   } else if (type === 'xiaojie') {
     // 千师傅: 粉色马甲 + 白色蕾丝领口 + 红色蝴蝶结
     // 马甲外侧
@@ -929,17 +936,55 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillStyle = '#999999';
     ctx.fillRect(px+7, py+4, 10, 1);
   } else if (type === 'xushifu') {
-    // 许师傅: 深棕色短发 - 极短，贴头皮，有成熟感
-    ctx.fillStyle = '#1a0a00';
-    ctx.fillRect(px+7, py+3, 10, 2);
-    ctx.fillRect(px+6, py+4, 1, 2); ctx.fillRect(px+18, py+4, 1, 2);
-    ctx.fillStyle = '#2a1a0a';
-    ctx.fillRect(px+7, py+4, 10, 1);
-    ctx.fillStyle = '#3a2a1a';
-    ctx.fillRect(px+8, py+3, 8, 1);
-    // 鬓角
-    ctx.fillStyle = '#0a0000';
-    ctx.fillRect(px+6, py+5, 1, 2); ctx.fillRect(px+18, py+5, 1, 2);
+    // 许师傅: 深棕高马尾 + 空气刘海 + 红色发带 (马尾美女)
+    // 后发层 (包住后脑勺)
+    ctx.fillStyle = '#2a1808';
+    ctx.fillRect(px+6, py+3, 12, 3);
+    ctx.fillRect(px+6, py+5, 1, 10); ctx.fillRect(px+17, py+5, 1, 10);
+    ctx.fillRect(px+6, py+14, 12, 2);
+    // 主发层
+    ctx.fillStyle = '#3a2410';
+    ctx.fillRect(px+7, py+3, 10, 3);
+    ctx.fillRect(px+8, py+4, 8, 1);
+    ctx.fillRect(px+10, py+2, 6, 1);
+    // 头顶高光
+    ctx.fillStyle = '#5a3a1a';
+    ctx.fillRect(px+10, py+2, 4, 1);
+    ctx.fillRect(px+8, py+3, 6, 1);
+    // 空气刘海 (中间短两边稍长，露一点额头)
+    ctx.fillStyle = '#3a2410';
+    ctx.fillRect(px+7, py+5, 10, 2);
+    ctx.fillStyle = '#2a1808';
+    ctx.fillRect(px+7, py+6, 10, 1);
+    // 刘海碎发 (不规则)
+    ctx.fillStyle = '#3a2410';
+    ctx.fillRect(px+8, py+7, 1, 2); ctx.fillRect(px+14, py+7, 1, 2);
+    ctx.fillRect(px+11, py+5, 2, 1); // 中间分缝
+    // 侧面鬓角 (自然垂落)
+    ctx.fillStyle = '#2a1808';
+    ctx.fillRect(px+6, py+7, 2, 8);
+    ctx.fillRect(px+16, py+7, 2, 8);
+    ctx.fillStyle = '#3a2410';
+    ctx.fillRect(px+7, py+7, 1, 6);
+    ctx.fillRect(px+17, py+7, 1, 6);
+    // 红色发带 (头顶扎马尾处)
+    ctx.fillStyle = '#d4446a';
+    ctx.fillRect(px+15, py+3, 3, 1);
+    ctx.fillRect(px+16, py+2, 1, 1); ctx.fillRect(px+17, py+3, 1, 1);
+    // 马尾辫 (后面垂下来, 从头部右后方垂到背部)
+    ctx.fillStyle = '#2a1808';
+    ctx.fillRect(px+17, py+8, 3, 7);
+    ctx.fillStyle = '#3a2410';
+    ctx.fillRect(px+18, py+10, 2, 5);
+    ctx.fillRect(px+19, py+12, 1, 4);
+    // 马尾高光
+    ctx.fillStyle = '#5a3a1a';
+    ctx.fillRect(px+17, py+9, 1, 4);
+    ctx.fillRect(px+18, py+11, 1, 3);
+    // 红色发带末端 (小蝴蝶结)
+    ctx.fillStyle = '#d4446a';
+    ctx.fillRect(px+19, py+6, 2, 2);
+    ctx.fillRect(px+20, py+5, 1, 1);
   } else if (type === 'xiaojie') {
     // 千师傅: 深紫色头发扎马尾 + 红色发夹 (活泼感)
     // 后发层
@@ -986,11 +1031,12 @@ GAME.drawNPC = function(ctx, npc, tick) {
 
   // === 眉毛 ===
   if (type === 'xushifu') {
-    // 许师傅: 浓眉 (hasThickBrow) - 严厉感
-    ctx.fillStyle = '#1a0a0a';
-    ctx.fillRect(px+9, py+6, 3, 1); ctx.fillRect(px+13, py+6, 3, 1);
-    ctx.fillRect(px+10, py+5, 1, 1); ctx.fillRect(px+14, py+5, 1, 1);
-    // 眉头紧锁 (中间向下压 - 但眉毛已经浓就够了)
+    // 许师傅: 细弯眉 (温柔知性)
+    ctx.fillStyle = '#4a2a1a';
+    ctx.fillRect(px+9, py+6, 2, 1); ctx.fillRect(px+13, py+6, 2, 1);
+    ctx.fillRect(px+9, py+5, 1, 1); ctx.fillRect(px+14, py+5, 1, 1);
+    ctx.fillStyle = '#6a4a2a';
+    ctx.fillRect(px+10, py+6, 1, 1); ctx.fillRect(px+14, py+6, 1, 1);
   } else if (type === 'xiaojie') {
     // 千师傅: 细弯眉 - 温柔活泼
     ctx.fillStyle = '#3a1a2a';
@@ -1018,11 +1064,7 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillStyle = 'rgba(0,0,0,0.15)';
     ctx.fillRect(px+9, py+9, 2, 1); ctx.fillRect(px+13, py+9, 2, 1);
   }
-  // 许师傅眼下阴影 (严厉感)
-  if (type === 'xushifu') {
-    ctx.fillStyle = 'rgba(50,30,20,0.2)';
-    ctx.fillRect(px+9, py+9, 2, 1); ctx.fillRect(px+13, py+9, 2, 1);
-  }
+  // (移除许师傅眼下阴影 - 温柔版不需要)
 
   // === 眼镜 ===
   if (npc.hasGlasses) {
@@ -1076,11 +1118,16 @@ GAME.drawNPC = function(ctx, npc, tick) {
     // 小舌头
     ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+11, py+12, 2, 1);
   } else if (type === 'xushifu') {
-    // 严肃的薄唇 - 严厉但带点关心
-    ctx.fillStyle = '#8a4a2a';
-    ctx.fillRect(px+11, py+11, 2, 1);
-    ctx.fillStyle = '#6a2a0a';
+    // 温柔的微笑 (粉色唇)
+    ctx.fillStyle = '#d45a6a';
+    ctx.fillRect(px+10, py+11, 4, 1);
     ctx.fillRect(px+11, py+12, 2, 1);
+    ctx.fillStyle = '#ff8899';
+    ctx.fillRect(px+11, py+11, 2, 1);
+    // 嘴角上扬
+    ctx.fillStyle = '#d45a6a';
+    ctx.fillRect(px+10, py+10, 1, 1);
+    ctx.fillRect(px+13, py+10, 1, 1);
   } else if (type === 'zengzong') {
     // 赵总: 威严紧抿的嘴
     ctx.fillStyle = '#7a4a2a';
@@ -1116,9 +1163,9 @@ GAME.drawNPC = function(ctx, npc, tick) {
     ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+14, py+15, 5, 4);
     ctx.fillStyle = '#fff'; ctx.fillRect(px+15, py+16, 3, 1); ctx.fillRect(px+15, py+18, 3, 1);
   } else if (type === 'xushifu') {
-    ctx.fillStyle = '#aabbcc'; ctx.fillRect(px+7, py+16, 5, 3);
-    ctx.fillStyle = '#3a3a4a'; ctx.fillRect(px+7, py+16, 5, 1);
-    ctx.fillRect(px+8, py+18, 3, 1);
+    ctx.fillStyle = '#a8cce0'; ctx.fillRect(px+14, py+15, 5, 4);
+    ctx.fillStyle = '#d4446a'; ctx.fillRect(px+14, py+15, 5, 1);
+    ctx.fillRect(px+15, py+17, 3, 1);
   }
 };
 
@@ -1171,27 +1218,28 @@ GAME.spawnNPCs = function() {
       color:c.xj, colorDark:c.xj_dark, colorLight:c.xj_light, hairColor:'#2a1a3a', hairHighlight:'#4a3a5a',
       eyeColor:'#5a3a2a', hasGlasses:true, glassesStyle:'silver', faceStyle:'round', hasRibbon:true,
       tx:12*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0 },
-    // 许师傅 - 坐在左排2工位面对电脑
-    { x:12*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'许师傅', role:'senior', type:'xushifu', sit:true,
-      color:'#6a5a4a', colorDark:'#4a3a2a', colorLight:'#8a7a6a', hairColor:'#2a1a0a', hairHighlight:'#4a2a1a',
-      eyeColor:'#1a0a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'square', hasThickBrow:true,
-      tx:12*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0 },
-    { x:12*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'小张', role:'coworker', type:'coworker', sit:true,
+    // 许师傅 - 马尾美女前辈
+    { x:12*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'许师傅', role:'senior', type:'xushifu',
+      color:'#f4f4f4', colorDark:'#e0e0e8', colorLight:'#ffffff', hairColor:'#3a2410', hairHighlight:'#6a4a2a',
+      eyeColor:'#3a2418', hasGlasses:true, glassesStyle:'silver', faceStyle:'round',
+      homeX:12*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:12*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' },
+    // 同事们：都移除 sit:true，让 updateNPCs 控制行为
+    { x:12*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'小张', role:'coworker', type:'coworker',
       color:c.n1, colorDark:c.n1_dark, colorLight:c.n1_light, hairColor:'#2a1a0a', hairHighlight:'#4a2a1a',
       eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round',
-      tx:12*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0 },
-    { x:25*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'老赵', role:'coworker', type:'coworker', sit:true,
+      homeX:12*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:12*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:16*GAME.TILE+8, facing:'up', frame:0, name:'老赵', role:'coworker', type:'coworker',
       color:c.n3, colorDark:c.n3_dark, colorLight:c.n3_light, hairColor:'#4a2a1a', hairHighlight:'#6a4a3a',
       eyeColor:'#3a2a1a', hasGlasses:true, glassesStyle:'square', faceStyle:'round',
-      tx:25*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0 },
-    { x:25*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'小林', role:'coworker', type:'coworker', sit:true,
+      homeX:25*GAME.TILE+8, homeY:16*GAME.TILE+8, tx:25*GAME.TILE+8, ty:16*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:12*GAME.TILE+8, facing:'up', frame:0, name:'小林', role:'coworker', type:'coworker',
       color:c.n2, colorDark:c.n2_dark, colorLight:c.n2_light, hairColor:'#1a0a0a', hairHighlight:'#3a1a1a',
       eyeColor:'#1a0a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round',
-      tx:25*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0 },
-    { x:25*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'陈哥', role:'coworker', type:'coworker', sit:true,
+      homeX:25*GAME.TILE+8, homeY:12*GAME.TILE+8, tx:25*GAME.TILE+8, ty:12*GAME.TILE+8, mt:0, state:'working' },
+    { x:25*GAME.TILE+8, y:20*GAME.TILE+8, facing:'up', frame:0, name:'陈哥', role:'coworker', type:'coworker',
       color:c.n4, colorDark:c.n4_dark, colorLight:c.n4_light, hairColor:'#3a2a1a', hairHighlight:'#5a4a2a',
       eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', hasStubble:true,
-      tx:25*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0 }
+      homeX:25*GAME.TILE+8, homeY:20*GAME.TILE+8, tx:25*GAME.TILE+8, ty:20*GAME.TILE+8, mt:0, state:'working' }
   ];
 };
 
@@ -1465,7 +1513,7 @@ GAME.drawDialogPortrait = function(npc) {
   if (type === 'xiaojie') {
     bgDark = '#2a1a28'; bgMid = '#4a2a3a'; bgAccent = '#ff88aa';
   } else if (type === 'xushifu') {
-    bgDark = '#2a1a10'; bgMid = '#3a2a1a'; bgAccent = '#ffcc88';
+    bgDark = '#1a2030'; bgMid = '#2a3a50'; bgAccent = '#a8cce0';
   } else if (type === 'zengzong') {
     bgDark = '#1a1a28'; bgMid = '#2a2a3a'; bgAccent = '#d4a93e';
   } else if (type === 'receptionist') {
@@ -1508,6 +1556,13 @@ GAME.drawDialogPortrait = function(npc) {
     pctx.globalAlpha = 0.5;
     px(3, 6, 1, 1, '#aaddff'); px(25, 5, 1, 1, '#aaddff');
     px(5, 20, 1, 1, '#88ccff'); px(23, 22, 1, 1, '#88ccff');
+    pctx.globalAlpha = 1;
+  } else if (type === 'xushifu') {
+    // 许师傅: 淡蓝 + 小红点点缀
+    pctx.globalAlpha = 0.55;
+    px(3, 6, 1, 1, '#cce8f4'); px(25, 7, 1, 1, '#cce8f4');
+    px(5, 14, 1, 1, '#a8cce0'); px(23, 16, 1, 1, '#a8cce0');
+    px(2, 26, 1, 1, '#d4446a'); px(26, 24, 1, 1, '#d4446a');
     pctx.globalAlpha = 1;
   }
 
@@ -1676,13 +1731,13 @@ GAME.drawDialogPortrait = function(npc) {
 
   } else if (type === 'xushifu') {
 
-    // ===== 许师傅: 深棕齐肩大波浪 + 淡粉针织衫 + 温柔微笑 =====
+    // ===== 许师傅: 深棕高马尾 + 空气刘海 + 红色发带 + 淡蓝马甲 =====
     // 头部轮廓 (女性鹅蛋脸)
     px(7, 5, 14, 13, skin);
     px(8, 4, 12, 1, skin);
     px(9, 3, 10, 1, skin);
     px(10, 2, 8, 1, skin);
-    // 脸部高光 (苹果肌明显)
+    // 脸部高光
     px(9, 7, 3, 2, skinLight);
     px(16, 7, 3, 2, skinLight);
     px(12, 8, 4, 3, skinLight);
@@ -1690,72 +1745,74 @@ GAME.drawDialogPortrait = function(npc) {
     px(9, 15, 10, 2, skinShade);
     px(19, 12, 1, 3, skinShade);
 
-    // 深棕齐肩大波浪卷发
-    // 后发层
-    px(6, 5, 16, 8, '#3a1a0a');
-    px(6, 12, 16, 3, '#2a1000');
+    // ============ 深棕高马尾 ============
+    // 后发层 (包住后脑勺)
+    px(6, 5, 16, 7, '#2a1808');
+    px(6, 11, 16, 2, '#1a1000');
     // 主发层
-    px(7, 3, 14, 3, '#4a2a1a');
-    px(8, 2, 12, 1, '#4a2a1a');
-    px(10, 1, 8, 1, '#4a2a1a');
+    px(7, 3, 14, 3, '#3a2410');
+    px(8, 2, 12, 1, '#3a2410');
+    px(10, 1, 8, 1, '#3a2410');
     // 头顶高光
-    px(10, 1, 5, 1, '#6a4a2a');
-    px(13, 2, 4, 1, '#6a4a2a');
+    px(10, 1, 5, 1, '#5a3a1a');
+    px(13, 2, 4, 1, '#5a3a1a');
 
-    // 空气刘海 (不规则刘海块)
-    px(7, 5, 5, 2, '#4a2a1a');
-    px(13, 5, 5, 2, '#4a2a1a');
-    px(8, 6, 3, 2, '#5a3a2a');
-    px(14, 6, 3, 2, '#5a3a2a');
-    px(10, 4, 3, 1, '#5a3a2a');
-    px(15, 4, 2, 1, '#5a3a2a');
-    // 中间少量碎发 (透一点额头)
-    px(12, 5, 2, 1, '#5a3a2a');
+    // 空气刘海 (中间短两边稍长)
+    px(7, 5, 5, 2, '#3a2410');
+    px(13, 5, 5, 2, '#3a2410');
+    px(8, 6, 3, 2, '#5a3a1a');
+    px(14, 6, 3, 2, '#5a3a1a');
+    px(10, 4, 3, 1, '#5a3a1a');
+    px(15, 4, 2, 1, '#5a3a1a');
+    // 中间分缝 (透一点额头)
+    px(12, 5, 2, 1, skin);
+    // 刘海碎发
+    px(9, 7, 1, 1, '#5a3a1a'); px(18, 7, 1, 1, '#5a3a1a');
 
-    // 大波浪卷发 (发卷用像素点表现)
-    // 左侧波浪
-    px(4, 7, 3, 3, '#4a2a1a');
-    px(3, 10, 4, 2, '#3a1a0a');
-    px(4, 12, 3, 3, '#4a2a1a');
-    px(3, 15, 4, 2, '#3a1a0a');
-    px(5, 17, 3, 2, '#4a2a1a');
-    // 左侧波浪高光/阴影交替
-    px(5, 8, 1, 1, '#6a4a2a');
-    px(4, 11, 1, 1, '#2a1000');
-    px(5, 13, 1, 1, '#6a4a2a');
-    px(4, 16, 1, 1, '#2a1000');
+    // 侧面鬓角 (自然垂落两缕)
+    px(4, 8, 3, 8, '#3a2410');
+    px(3, 10, 2, 7, '#2a1808');
+    px(4, 15, 3, 2, '#2a1808');
+    // 左侧鬓角高光
+    px(5, 10, 1, 3, '#5a3a1a');
+    // 右侧鬓角
+    px(21, 8, 3, 8, '#3a2410');
+    px(23, 10, 2, 7, '#2a1808');
+    px(21, 15, 3, 2, '#2a1808');
+    px(22, 10, 1, 3, '#5a3a1a');
 
-    // 右侧波浪
-    px(21, 7, 3, 3, '#4a2a1a');
-    px(21, 10, 4, 2, '#3a1a0a');
-    px(21, 12, 3, 3, '#4a2a1a');
-    px(21, 15, 4, 2, '#3a1a0a');
-    px(20, 17, 3, 2, '#4a2a1a');
-    // 右侧波浪高光/阴影交替
-    px(22, 8, 1, 1, '#6a4a2a');
-    px(22, 11, 1, 1, '#2a1000');
-    px(22, 13, 1, 1, '#6a4a2a');
-    px(22, 16, 1, 1, '#2a1000');
+    // 红色发带 (头顶扎马尾处)
+    px(16, 3, 4, 1, '#d4446a');
+    px(17, 2, 2, 1, '#d4446a');
+    px(15, 4, 1, 1, '#ff6688');
+    px(19, 4, 1, 1, '#ff6688');
+    // 发带蝴蝶结 (头顶)
+    px(18, 2, 1, 1, '#ff6688');
 
-    // 后部齐肩波浪
-    px(6, 14, 16, 3, '#3a1a0a');
-    px(8, 16, 2, 1, '#4a2a1a');
-    px(12, 16, 2, 1, '#4a2a1a');
-    px(16, 16, 2, 1, '#4a2a1a');
+    // 马尾辫 (从头顶右后垂到后背, 立绘底部)
+    px(19, 4, 2, 3, '#2a1808');
+    px(20, 6, 2, 4, '#3a2410');
+    px(20, 10, 3, 6, '#2a1808');
+    px(21, 15, 2, 5, '#3a2410');
+    px(21, 19, 3, 6, '#2a1808');
+    px(22, 24, 2, 4, '#1a1000');
+    // 马尾高光
+    px(19, 5, 1, 2, '#5a3a1a');
+    px(20, 8, 1, 3, '#5a3a1a');
+    px(20, 12, 1, 4, '#5a3a1a');
+    // 马尾末端卷曲
+    px(21, 27, 2, 2, '#1a1000');
 
-    // 发尾卷曲纹理
-    px(7, 17, 1, 2, '#2a1000');
-    px(10, 17, 1, 2, '#2a1000');
-    px(14, 17, 1, 2, '#2a1000');
-    px(17, 17, 1, 2, '#2a1000');
+    // ============ 五官 ============
+    // 弯眉 (温柔知性)
+    px(9, 7, 3, 1, '#4a2a1a');
+    px(16, 7, 3, 1, '#4a2a1a');
+    px(10, 6, 1, 1, '#4a2a1a');
+    px(17, 6, 1, 1, '#4a2a1a');
+    px(10, 7, 1, 1, '#6a4a2a');
+    px(17, 7, 1, 1, '#6a4a2a');
 
-    // 弯眉 (温柔感)
-    px(9, 7, 3, 1, '#3a2a1a');
-    px(16, 7, 3, 1, '#3a2a1a');
-    px(10, 6, 1, 1, '#3a2a1a');
-    px(17, 6, 1, 1, '#3a2a1a');
-
-    // 大而圆的萌系眼 (有高光)
+    // 大而圆的萌系眼
     // 左眼
     px(9, 9, 4, 3, '#ffffff');
     px(10, 10, 2, 2, '#2a1a0a');
@@ -1777,23 +1834,42 @@ GAME.drawDialogPortrait = function(npc) {
     px(9, 8, 1, 1, '#2a1a0a');
     px(18, 8, 1, 1, '#2a1a0a');
 
-    // 更明显粉色腮红
-    pctx.globalAlpha = 0.55;
-    px(9, 13, 3, 2, '#ff88aa');
-    px(16, 13, 3, 2, '#ff88aa');
-    pctx.globalAlpha = 0.35;
-    px(8, 14, 5, 1, '#ff88aa');
-    px(15, 14, 5, 1, '#ff88aa');
+    // ====== 银色细框眼镜 ======
+    px(8, 9, 1, 5, '#b0c0d0');
+    px(14, 9, 1, 5, '#b0c0d0');
+    px(8, 9, 7, 1, '#b0c0d0');
+    px(8, 13, 7, 1, '#b0c0d0');
+    px(15, 9, 1, 5, '#b0c0d0');
+    px(21, 9, 1, 5, '#b0c0d0');
+    px(15, 9, 7, 1, '#b0c0d0');
+    px(15, 13, 7, 1, '#b0c0d0');
+    // 镜腿
+    px(7, 11, 1, 1, '#b0c0d0');
+    px(22, 11, 1, 1, '#b0c0d0');
+    // 鼻梁
+    px(15, 11, 1, 1, '#b0c0d0');
+    // 反光
+    pctx.globalAlpha = 0.2;
+    px(9, 10, 5, 3, '#ffffff');
+    px(16, 10, 5, 3, '#ffffff');
     pctx.globalAlpha = 1;
 
-    // 鼻子 (秀气)
+    // 粉色腮红 (温和)
+    pctx.globalAlpha = 0.5;
+    px(9, 13, 3, 2, '#ffaabb');
+    px(16, 13, 3, 2, '#ffaabb');
+    pctx.globalAlpha = 0.3;
+    px(8, 14, 5, 1, '#ffaabb');
+    px(15, 14, 5, 1, '#ffaabb');
+    pctx.globalAlpha = 1;
+
+    // 秀气鼻子
     px(13, 12, 2, 2, skinShade);
 
     // 温柔微笑 (嘴角上扬)
     px(12, 15, 4, 1, '#c84a5a');
     px(11, 16, 6, 1, '#d45a6a');
     px(12, 16, 4, 1, '#ff8899');
-    // 嘴角上扬的弧度
     px(10, 15, 1, 1, '#d45a6a');
     px(18, 15, 1, 1, '#d45a6a');
 
@@ -1801,48 +1877,41 @@ GAME.drawDialogPortrait = function(npc) {
     px(12, 17, 4, 2, skin);
     px(12, 18, 4, 1, skinShade);
 
-    // ===== 身体: 淡粉色针织衫 + 白衬衫领 + 小丝巾 =====
-    // 针织衫肩膀
-    px(5, 19, 18, 2, '#e8a0b8');
-    // 淡粉色针织衫主体
-    px(4, 20, 20, 12, '#f4b8cc');
-    // 针织衫阴影
-    px(4, 20, 1, 12, '#d890a8');
-    px(23, 20, 1, 12, '#d890a8');
-    px(5, 20, 2, 1, '#f8c8dc');
-    px(21, 20, 2, 1, '#f8c8dc');
-    // 针织纹理 (细微横条纹)
-    px(6, 23, 16, 1, '#e8a0b8');
-    px(6, 26, 16, 1, '#e8a0b8');
-    px(6, 29, 16, 1, '#e8a0b8');
+    // ===== 身体: 白衬衫 + 淡蓝马甲 + 红色蝴蝶结 =====
+    // 淡蓝马甲肩膀
+    px(5, 19, 18, 2, '#6a9abc');
+    // 马甲主体 (外围)
+    px(4, 20, 3, 12, '#a8cce0');
+    px(21, 20, 3, 12, '#a8cce0');
+    px(7, 21, 4, 11, '#88b4d4');
+    px(17, 21, 4, 11, '#88b4d4');
+    // 马甲中间 (露出白衬衫)
+    px(11, 21, 6, 11, '#ffffff');
+    // 马甲高光
+    px(5, 21, 1, 10, '#c8e0f0');
+    px(22, 21, 1, 10, '#c8e0f0');
+    // 白衬衫领口
+    px(10, 19, 8, 2, '#ffffff');
+    px(11, 20, 2, 1, '#e8e8e8');
+    px(15, 20, 2, 1, '#e8e8e8');
+    // 衬衫领 V
+    px(12, 21, 4, 1, '#f0f0f0');
+    // 红色蝴蝶结 (领口正中)
+    px(11, 21, 6, 2, '#d4446a');
+    px(12, 22, 4, 2, '#e85a7a');
+    px(11, 22, 1, 1, '#c4345a');
+    px(16, 22, 1, 1, '#c4345a');
+    // 蝴蝶结中央结
+    px(13, 22, 2, 2, '#ff6688');
 
-    // 白衬衫领 (翻领)
-    px(9, 19, 10, 2, '#ffffff');
-    px(10, 20, 2, 2, '#ffffff');
-    px(16, 20, 2, 2, '#ffffff');
-    px(9, 20, 1, 2, '#e8e8e8');
-    px(18, 20, 1, 2, '#e8e8e8');
-    // 衬衫领V
-    px(11, 21, 2, 1, '#f0f0f0');
-    px(15, 21, 2, 1, '#f0f0f0');
-
-    // 小丝巾 (系在领口)
-    px(11, 21, 6, 2, '#d46a7a');
-    px(12, 22, 4, 2, '#e88a9a');
-    px(11, 23, 1, 2, '#c45a6a');
-    px(16, 23, 1, 2, '#c45a6a');
-    // 丝巾末端垂下
-    px(12, 24, 1, 4, '#d46a7a');
-    px(15, 24, 1, 4, '#d46a7a');
-    px(12, 27, 1, 1, '#c45a6a');
-    px(15, 27, 1, 1, '#c45a6a');
-    // 丝巾花纹 (小斑点)
-    px(13, 22, 1, 1, '#f8aabb');
-    px(14, 24, 1, 1, '#f8aabb');
+    // 马甲纽扣
+    px(14, 25, 1, 1, '#88b4d4');
+    px(14, 28, 1, 1, '#88b4d4');
 
     // 胸牌
-    px(19, 26, 4, 3, '#f4b8cc');
-    px(19, 26, 4, 1, '#f8c8dc');
+    px(19, 26, 4, 3, '#a8cce0');
+    px(19, 26, 4, 1, '#ff6688');
+    px(20, 28, 2, 1, '#e8f4f8');
 
     drawShadow();
 
@@ -2300,34 +2369,113 @@ GAME.updatePlayer = function() {
 };
 
 GAME.updateNPCs = function() {
+  // 查找地图上物品坐标
+  if (!GAME._npcCache) {
+    const findT = (tt) => {
+      for (let y=0; y<GAME.MAP_H; y++)
+        for (let x=0; x<GAME.MAP_W; x++)
+          if (GAME.map[y][x] === tt)
+            return { x: x*GAME.TILE + GAME.TILE/2, y: y*GAME.TILE + GAME.TILE/2 };
+      return null;
+    };
+    GAME._npcCache = {
+      water: findT(GAME.T.WATER_COOLER),
+      phone: findT(GAME.T.PHONE),
+      fax: findT(GAME.T.FAX),
+      door: { x: (GAME.MAP_W-7)*GAME.TILE + GAME.TILE/2, y: 8*GAME.TILE + GAME.TILE/2 }
+    };
+  }
+
   GAME.npcs.forEach(npc => {
-    if (npc.sit) return; // 坐着的NPC固定在工位不动
-    if (!npc.tx) return;
-    const dx = npc.tx - npc.x, dy = npc.ty - npc.y;
-    const dist = Math.sqrt(dx*dx + dy*dy);
     const nr = 7;
-    if (dist < 2) {
-      npc.mt++;
-      if (npc.mt > 300 && npc.role !== 'receptionist') {
-        npc.mt = 0;
-        if (Math.random() < 0.3) {
-          const ang = Math.random()*Math.PI*2;
-          const tryX = npc.x + Math.cos(ang)*40;
-          const tryY = npc.y + Math.sin(ang)*40;
-          if (!GAME.checkCollision(tryX, tryY, nr)) {
-            npc.tx = tryX; npc.ty = tryY;
+
+    // 首次进入：保存 home
+    if (npc.homeX === undefined) { npc.homeX = npc.x; npc.homeY = npc.y; npc.state = 'working'; npc.stateTimer = 0; }
+
+    // ===== 固定角色：前台小美 & 千师傅 =====
+    if (npc.role === 'receptionist' || npc.type === 'xiaojie') {
+      npc.tx = npc.homeX; npc.ty = npc.homeY;
+      if (Math.abs(npc.x-npc.homeX) < 2 && Math.abs(npc.y-npc.homeY) < 2) return;
+    }
+
+    // ===== 赵总 (CEO): 只有巡视时才移动 =====
+    if (npc.type === 'zengzong') {
+      if (npc.patrolling && npc.patrolPath) {
+        if (!npc.patrolIdx) npc.patrolIdx = 0;
+        const dxP = (npc.tx||npc.x) - npc.x, dyP = (npc.ty||npc.y) - npc.y;
+        const dP = Math.sqrt(dxP*dxP + dyP*dyP);
+        if (dP < 3) {
+          npc.patrolIdx++;
+          if (npc.patrolIdx >= npc.patrolPath.length) {
+            npc.patrolling = false;
+            npc.patrolIdx = 0;
+            npc.tx = npc.homeX; npc.ty = npc.homeY;
+          } else {
+            npc.tx = npc.patrolPath[npc.patrolIdx].x;
+            npc.ty = npc.patrolPath[npc.patrolIdx].y;
           }
         }
+      } else {
+        npc.tx = npc.homeX; npc.ty = npc.homeY;
       }
-      return;
     }
-    const spd = npc.role==='leader' ? 0.6 : 0.4;
+
+    // ===== AI 状态机 (许师傅 + coworkers) =====
+    if ((npc.role === 'coworker' || npc.type === 'xushifu') && !npc.patrolling) {
+      const dxS = npc.tx - npc.x, dyS = npc.ty - npc.y;
+      const dist = Math.sqrt(dxS*dxS + dyS*dyS);
+      if (dist < 3) {
+        npc.stateTimer++;
+        if (npc.state === 'working') {
+          // 在工位工作 5-10 秒后决定要不要走动
+          if (npc.stateTimer > 300 + Math.floor(Math.random()*240)) {
+            npc.stateTimer = 0;
+            const r = Math.random();
+            if (r < 0.55) {
+              npc.tx = npc.homeX; npc.ty = npc.homeY;
+            } else if (r < 0.75) {
+              const w = GAME._npcCache.water;
+              if (w) { npc.state = 'getWater'; npc.tx = w.x; npc.ty = w.y; }
+            } else if (r < 0.88) {
+              const p = GAME._npcCache.phone;
+              if (p) { npc.state = 'makeCall'; npc.tx = p.x; npc.ty = p.y; }
+            } else if (r < 0.96) {
+              const f = GAME._npcCache.fax;
+              if (f) { npc.state = 'sendFax'; npc.tx = f.x; npc.ty = f.y; }
+            } else {
+              const others = GAME.npcs.filter(n => n !== npc && (n.role === 'coworker' || n.type === 'xushifu'));
+              if (others.length > 0) {
+                const tgt = others[Math.floor(Math.random()*others.length)];
+                npc.state = 'deliverFile';
+                const ox = Math.random()<0.5 ? -30 : 30;
+                npc.tx = tgt.homeX + ox;
+                npc.ty = tgt.homeY + 16;
+              }
+            }
+          }
+          return;
+        } else {
+          // 交互点停留 2-4 秒
+          if (npc.stateTimer > 120 + Math.floor(Math.random()*120)) {
+            npc.state = 'working';
+            npc.stateTimer = 0;
+            npc.tx = npc.homeX; npc.ty = npc.homeY;
+          }
+          return;
+        }
+      }
+    }
+
+    // ===== 通用移动 =====
+    if (npc.tx === undefined || npc.ty === undefined) return;
+    const dx = npc.tx - npc.x, dy = npc.ty - npc.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < 2) return;
+    const spd = (npc.type === 'zengzong') ? 0.7 : 0.5;
     const nx = npc.x + dx/dist*spd;
     const ny = npc.y + dy/dist*spd;
-    if (!GAME.checkCollision(nx, npc.y, nr)) npc.x = nx;
-    else npc.tx = npc.x;
-    if (!GAME.checkCollision(npc.x, ny, nr)) npc.y = ny;
-    else npc.ty = npc.y;
+    if (!GAME.checkCollision(nx, npc.y, nr)) npc.x = nx; else npc.tx = npc.x;
+    if (!GAME.checkCollision(npc.x, ny, nr)) npc.y = ny; else npc.ty = npc.y;
     GAME.clampToMap(npc, nr);
     if (Math.abs(dx) > Math.abs(dy)) npc.facing = dx>0?'right':'left';
     else npc.facing = dy>0?'down':'up';
@@ -2360,21 +2508,37 @@ GAME.checkRandomEvent = function() {
 GAME.eventBossPatrol = function() {
   GAME.pushToast('⚠️ 赵总突然出门巡视了！别被他抓到摸鱼！', 'warning');
   GAME.playSFX('hurt');
-  // 5 秒后检查玩家是否靠近赵总
+  const boss = GAME.npcs.find(n => n.type === 'zengzong');
+  if (boss) {
+    const door = GAME._npcCache ? GAME._npcCache.door : { x:(GAME.MAP_W-7)*GAME.TILE+GAME.TILE/2, y:8*GAME.TILE+GAME.TILE/2 };
+    const water = GAME._npcCache ? GAME._npcCache.water : null;
+    const path = [
+      { x: door.x, y: door.y },
+      { x: 12*GAME.TILE+8, y: 14*GAME.TILE+8 },
+      { x: 18*GAME.TILE+8, y: 14*GAME.TILE+8 },
+      { x: 25*GAME.TILE+8, y: 14*GAME.TILE+8 },
+    ];
+    if (water) path.push({ x: water.x, y: water.y });
+    path.push({ x: boss.homeX, y: boss.homeY });
+    boss.patrolPath = path;
+    boss.patrolIdx = 0;
+    boss.patrolling = true;
+    boss.tx = path[0].x; boss.ty = path[0].y;
+  }
   setTimeout(() => {
-    const boss = GAME.npcs.find(n => n.type === 'zengzong');
-    if (!boss) return;
-    const dx = GAME.player.x - boss.x;
-    const dy = GAME.player.y - boss.y;
+    const b = GAME.npcs.find(n => n.type === 'zengzong');
+    if (!b) return;
+    const dx = GAME.player.x - b.x;
+    const dy = GAME.player.y - b.y;
     const dist = Math.sqrt(dx*dx + dy*dy);
     if (dist < 80) {
       GAME.player.hp -= 12;
-      GAME.pushToast('😱 被赵总抓到了！-12 HP', 'fail');
+      GAME.pushToast('😱 被赵总抓到摸鱼了！-12 HP', 'fail');
       GAME.playSFX('fail');
     } else {
-      GAME.pushToast('✅ 还好没被发现~', 'success');
+      GAME.pushToast('✅ 还好没被赵总发现~', 'success');
     }
-  }, 5000);
+  }, 8000);
 };
 
 GAME.eventCheckFromQian = function() {
@@ -2518,34 +2682,21 @@ GAME.render = function() {
   sprites.sort((a, b) => a.y - b.y);
   sprites.forEach(s => s.draw());
 
-  // 交互物品感叹号（每10秒出现一次，持续约3秒，最多5个同时显示）
-  const HILITE = new Set([T.PHONE, T.FAX, T.WATER_COOLER, T.COMPUTER]);
-  const period = 600, flashLen = 180;
-  const phase = GAME.tick % period;
-  const showAlert = phase < flashLen;
-  if (showAlert) {
-    const fade = phase < 20 ? phase/20 : (phase > flashLen-20 ? (flashLen-phase)/20 : 1);
-    let alertCount = 0;
-    const MAX_ALERTS = 5;
-    for (let ty=startTY; ty<endTY; ty++) {
-      for (let tx=startTX; tx<endTX; tx++) {
-        if (alertCount >= MAX_ALERTS) break;
-        if (tx<0||ty<0||tx>=GAME.MAP_W||ty>=GAME.MAP_H) continue;
-        const t = GAME.map[ty][tx];
-        if (!HILITE.has(t)) continue;
-        const cx = tx*TS + TS/2 - cam.x;
-        const cy = ty*TS - 4 - cam.y;
-        ctx.globalAlpha = fade;
-        const sc = t===T.PHONE ? '#ffcc22' : t===T.FAX ? '#33ee99' : t===T.WATER_COOLER ? '#55aaff' : '#ffffff';
-        ctx.fillStyle = sc;
-        ctx.beginPath(); ctx.arc(cx, cy-2, 7, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = '#111';
-        ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('!', cx, cy-1);
-        ctx.globalAlpha = 1;
-        alertCount++;
-      }
-      if (alertCount >= MAX_ALERTS) break;
+  // 交互物品感叹号（常亮：传真/电话/饮水机）
+  const HILITE = new Set([T.PHONE, T.FAX, T.WATER_COOLER]);
+  for (let ty=startTY; ty<endTY; ty++) {
+    for (let tx=startTX; tx<endTX; tx++) {
+      if (tx<0||ty<0||tx>=GAME.MAP_W||ty>=GAME.MAP_H) continue;
+      const t = GAME.map[ty][tx];
+      if (!HILITE.has(t)) continue;
+      const cx = tx*TS + TS/2 - cam.x;
+      const cy = ty*TS - 4 - cam.y;
+      const sc = t===T.PHONE ? '#ffcc22' : t===T.FAX ? '#33ee99' : '#55aaff';
+      ctx.fillStyle = sc;
+      ctx.beginPath(); ctx.arc(cx, cy-2, 7, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('!', cx, cy-1);
     }
   }
 
