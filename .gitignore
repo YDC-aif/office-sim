@@ -1,3 +1,12 @@
-﻿.gh-cli/
-gh_*.zip
-.zip
+﻿_fix*.js
+_audit*.js
+_drawtile*.js
+_final*.js
+_rewrite*.js
+_upgrade*.js
+_verify*.js
+*.backup.js
+.DS_Store
+Thumbs.db
+node_modules/
+tmp/
