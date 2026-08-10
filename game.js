@@ -676,7 +676,7 @@ const SPRITE_W = 24, SPRITE_H = 36;
 GAME.drawPlayer = function(ctx, player) {
   // 放大 1.2×: 身体 20×36, 头半径 8.4 → 8
   const SCALE = 1.2;
-  const S6 = 6*SCALE|0, S7 = 7*SCALE|0, S8 = 8*SCALE|0, S10= 10*SCALE|0, S12=12*SCALE|0;
+  const S4 = 4*SCALE|0, S6 = 6*SCALE|0, S7 = 7*SCALE|0, S8 = 8*SCALE|0, S10 = 10*SCALE|0, S11 = 11*SCALE|0, S12 = 12*SCALE|0, S14 = 14*SCALE|0, S15 = 15*SCALE|0, S17 = 17*SCALE|0;
   
   const px = (player.sx ?? player.x) - S12;
   const py = (player.sy ?? player.y) - 14*SCALE|0;
