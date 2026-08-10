@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 //  入职第一天 - 像素风办公模拟器 v4.0
 //  保留所有低级代码，重写全部高级系统
 // ============================================================
@@ -23,8 +23,8 @@ const PORTRAITS = {
   xiaoxu:        'assets/xiaoxu.png',
   xiaocang:      'assets/xiaocang.png',
   xiaopang:      'assets/xiaopang.png',
-  milktea:       'assets/coworker.png',
-  xiuxi:         'assets/coworker.png',
+  milktea:       'assets/milktea.png',
+  xiuxi:         'assets/xiuxi.png',
   bg_desk:       'assets/bg_desk.png',
   item_printer:       'assets/item_printer.png',
   item_fridge:        'assets/item_fridge.png',
