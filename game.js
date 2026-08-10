@@ -18,13 +18,20 @@ const PORTRAITS = {
   receptionist:  'assets/xiaomei.png',
   zengzong:      'assets/zhaojingli.png',
   player:        'assets/player.png',
-  xushifu:       'assets/xushifu.png',
   coworker:      'assets/coworker.png',
   wangjie:       'assets/wangjie.png',
   xiaoxu:        'assets/xiaoxu.png',
   xiaocang:      'assets/xiaocang.png',
   xiaopang:      'assets/xiaopang.png',
-  bg_desk:       'assets/bg_desk.png'
+  milktea:       'assets/coworker.png',
+  xiuxi:         'assets/coworker.png',
+  bg_desk:       'assets/bg_desk.png',
+  item_printer:       'assets/item_printer.png',
+  item_fridge:        'assets/item_fridge.png',
+  item_phone:         'assets/item_phone.png',
+  item_coffee:        'assets/item_coffee.png',
+  item_water_cooler:  'assets/item_water_cooler.png',
+  item_fish_tank:     'assets/item_fish_tank.png'
 };
 const imgCache = {};
 Object.entries(PORTRAITS).forEach(([key, src]) => {
@@ -63,7 +70,7 @@ function drawPortraitOnCanvas(pctx, type, w, h) {
 
 const GAME = {
   TILE: 16,
-  MAP_W: 40, MAP_H: 25,
+  MAP_W: 72, MAP_H: 45,
   VIEW_W: 640, VIEW_H: 400,
 
   T: { FLOOR:0, WALL:1, DESK:2, CHAIR:3, PHONE:4, COMPUTER:5, FAX:6,
@@ -157,56 +164,113 @@ if (typeof canvas !== "undefined" && canvas) {
 // ==================== 地图生成 (完全保留) ====================
 GAME._taskTiles = null;
 GAME.generateMap = function() {
-  const m = Array(GAME.MAP_H).fill(null).map(() => Array(GAME.MAP_W).fill(GAME.T.FLOOR));
+  const W = GAME.MAP_W, H = GAME.MAP_H;
+  const m = Array(H).fill(null).map(() => Array(W).fill(GAME.T.FLOOR));
   const T = GAME.T;
 
-  // 全部 FLOOR — 背景图本身提供视觉，瓦片只做交互标记
+  // ===== 外墙 =====
+  for(let x=0;x<W;x++){ m[0][x]=T.WALL; m[H-1][x]=T.WALL; }
+  for(let y=0;y<H;y++){ m[y][0]=T.WALL; m[y][W-1]=T.WALL; }
+  // 门口
+  for(let x=3;x<=7;x++) m[H-1][x]=T.DOOR;
 
-  // ======= 左上工位组（背景图实际位置） =======
-  // 左工位 1 显示器
-  m[7][3] = T.COMPUTER;  m[7][4] = T.DESK; m[6][4] = T.CHAIR;
-  m[7][5] = T.PLANT; m[7][6] = T.COFFEE;
-  // 左工位 2 显示器  
-  m[7][7] = T.COMPUTER;  m[7][8] = T.DESK; m[6][8] = T.CHAIR;
-  m[7][9] = T.PHONE;
+  // ===== 隔断: CEO 办公室 (x 61-70, row 4-9, 开口 x=60) =====
+  for(let y=4;y<=9;y++) m[y][61]=T.STALL_WALL;
+  for(let x=61;x<=70;x++) m[3][x]=T.STALL_WALL;
+  m[5][60]=T.DOOR; m[5][61]=T.FLOOR; // 门
+  // CEO 办公室内
+  m[4][65]=T.COMPUTER; m[4][66]=T.DESK; m[3][66]=T.CHAIR;
+  m[4][68]=T.PLANT;
+  m[7][65]=T.WHITEBOARD; m[8][68]=T.PLANT;
 
-  // ======= 右上 CEO 办公室（玻璃隔断内） =======
-  // 玻璃隔断视觉由背景图提供，这里只放交互点
-  m[5][31] = T.COMPUTER;  m[5][32] = T.DESK; m[4][32] = T.CHAIR;
-  m[5][34] = T.COMPUTER;  m[5][35] = T.DESK; m[4][35] = T.CHAIR;
-  m[5][37] = T.PLANT;
+  // ===== 前台隔断 (x 2-6, row 4-6) =====
+  for(let y=3;y<=6;y++) m[y][7]=T.STALL_WALL;
 
-  // ======= 左中工位组 =======
-  m[14][3] = T.COMPUTER;  m[14][4] = T.DESK; m[15][4] = T.CHAIR;
-  m[14][5] = T.FILE_PILE; m[14][6] = T.COFFEE;
-  m[14][7] = T.COMPUTER;  m[14][8] = T.DESK; m[15][8] = T.CHAIR;
-  m[14][9] = T.PHONE; m[14][10] = T.PLANT;
+  // ===== 工位 A 组 (x 2-17, row 7-12) =====
+  for(let x=2;x<=17;x+=4){
+    m[9][x]=T.COMPUTER; m[9][x+1]=T.DESK; m[8][x+1]=T.CHAIR;
+    m[12][x]=T.COMPUTER; m[12][x+1]=T.DESK; m[13][x+1]=T.CHAIR;
+    m[9][x+2]=T.FILE_PILE;
+  }
+  m[7][2]=T.PLANT; m[7][17]=T.PLANT;
+  m[14][4]=T.FAX; m[14][5]=T.FILE_PILE;
 
-  // ======= 右中工位组 =======
-  m[14][27] = T.COMPUTER;  m[14][28] = T.DESK; m[15][28] = T.CHAIR;
-  m[14][29] = T.FAX; m[14][30] = T.FILE_PILE;
-  m[14][31] = T.COMPUTER;  m[14][32] = T.DESK; m[15][32] = T.CHAIR;
-  m[14][33] = T.PLANT; m[14][34] = T.COFFEE;
+  // ===== 工位 B 组 (x 25-40, row 7-12) =====
+  for(let x=25;x<=40;x+=4){
+    m[9][x]=T.COMPUTER; m[9][x+1]=T.DESK; m[8][x+1]=T.CHAIR;
+    m[12][x]=T.COMPUTER; m[12][x+1]=T.DESK; m[13][x+1]=T.CHAIR;
+    m[14][x]=T.PHONE;
+  }
+  m[7][25]=T.PLANT; m[7][40]=T.PLANT;
 
-  // ======= 右下工位组 =======
-  m[20][3] = T.COMPUTER;  m[20][4] = T.DESK; m[21][4] = T.CHAIR;
-  m[20][5] = T.PHONE; m[20][6] = T.COFFEE; m[20][7] = T.PLANT;
-  m[20][8] = T.COMPUTER;  m[20][9] = T.DESK; m[21][9] = T.CHAIR;
-  m[20][10] = T.FILE_PILE;
+  // ===== 工位 C 组 (x 45-60, row 7-12) =====
+  for(let x=45;x<=60;x+=4){
+    m[9][x]=T.COMPUTER; m[9][x+1]=T.DESK; m[8][x+1]=T.CHAIR;
+    m[12][x]=T.COMPUTER; m[12][x+1]=T.DESK; m[13][x+1]=T.CHAIR;
+  }
+  m[7][50]=T.PHONE; m[7][55]=T.FILE_PILE;
 
-  // ======= 茶水间 / 饮水机 =======
-  m[22][14] = T.WATER_COOLER;
-  m[22][16] = T.COFFEE; m[22][17] = T.FRIDGE;
+  // ===== 复印区 (x 18-22, row 11-13) =====
+  m[11][19]=T.PRINTER; m[11][20]=T.PRINTER;
+  m[12][19]=T.FILE_PILE; m[12][20]=T.FAX;
+  m[13][19]=T.FILE_PILE;
 
-  // ======= 打印区 =======
-  m[19][5] = T.PRINTER; m[19][6] = T.FILE_PILE;
+  // ===== 茶水间 (x 2-15, row 19-25) =====
+  // 茶水间隔断
+  for(let y=18;y<=25;y++) m[y][16]=T.STALL_WALL;
+  m[21][16]=T.DOOR; m[21][15]=T.FLOOR;
+  m[20][3]=T.WATER_COOLER; m[20][6]=T.COFFEE; m[20][8]=T.MICROWAVE; m[20][10]=T.FRIDGE;
+  m[22][4]=T.SINK; m[22][8]=T.FILE_PILE; m[22][11]=T.PLANT;
+  m[24][3]=T.TABLE; m[24][8]=T.COUCH; m[25][10]=T.COUCH;
+
+  // ===== 走廊绿植 + 鱼缸 (x 18-22, row 19-25) =====
+  m[19][19]=T.PLANT; m[21][20]=T.FISH_TANK; m[23][21]=T.PLANT; m[24][19]=T.CLOCK;
+
+  // ===== 工位 D 组 (x 25-40, row 19-24) =====
+  for(let x=25;x<=40;x+=4){
+    m[21][x]=T.COMPUTER; m[21][x+1]=T.DESK; m[20][x+1]=T.CHAIR;
+    m[24][x]=T.COMPUTER; m[24][x+1]=T.DESK; m[25][x+1]=T.CHAIR;
+    m[22][x+2]=T.COFFEE;
+  }
+  m[19][30]=T.PLANT; m[19][35]=T.PHONE;
+
+  // ===== 工位 E 组 (x 45-58, row 19-24) =====
+  for(let x=45;x<=58;x+=4){
+    m[21][x]=T.COMPUTER; m[21][x+1]=T.DESK; m[20][x+1]=T.CHAIR;
+    m[24][x]=T.COMPUTER; m[24][x+1]=T.DESK; m[25][x+1]=T.CHAIR;
+  }
+  m[22][45]=T.FILE_PILE; m[22][50]=T.FAX; m[22][55]=T.FILE_PILE;
+
+  // ===== 会议桌 (x 60-70, row 19-23) =====
+  m[21][62]=T.TABLE; m[21][63]=T.TABLE; m[21][64]=T.TABLE;
+  m[21][65]=T.TABLE; m[21][66]=T.TABLE; m[21][67]=T.TABLE; m[21][68]=T.TABLE;
+  m[20][62]=T.CHAIR; m[20][64]=T.CHAIR; m[20][66]=T.CHAIR; m[20][68]=T.CHAIR;
+  m[22][62]=T.CHAIR; m[22][64]=T.CHAIR; m[22][66]=T.CHAIR; m[22][68]=T.CHAIR;
+
+  // ===== 公共区 row 30-40 =====
+  m[32][3]=T.WHITEBOARD; m[33][3]=T.WHITEBOARD;
+  m[35][5]=T.LOCKER; m[35][6]=T.LOCKER; m[35][7]=T.LOCKER; m[35][8]=T.LOCKER;
+  m[37][5]=T.LOCKER; m[37][6]=T.LOCKER; m[37][7]=T.LOCKER; m[37][8]=T.LOCKER;
+  m[34][12]=T.CLOCK; m[36][12]=T.SIGN;
+  m[38][15]=T.PLANT; m[38][55]=T.PLANT; m[34][65]=T.PLANT; m[38][65]=T.PLANT;
+  m[35][40]=T.WATER_COOLER; m[36][45]=T.COFFEE;
+  m[30][35]=T.FAX; m[30][40]=T.FILE_PILE;
+
+  // ===== 底部卫生间区域 (x 62-70, row 35-42) =====
+  for(let y=35;y<=42;y++) m[y][61]=T.STALL_WALL;
+  m[38][61]=T.DOOR; m[38][60]=T.FLOOR;
+  m[37][64]=T.TOILET; m[38][65]=T.URINAL; m[39][66]=T.SINK; m[37][68]=T.MIRROR;
 
   return m;
-};
+};;
 
 
+GAME._SOLID_TYPES = new Set([GAME.T.WALL, GAME.T.DESK, GAME.T.CABINET, GAME.T.STALL_WALL, GAME.T.LOCKER, GAME.T.FRIDGE, GAME.T.MICROWAVE, GAME.T.FISH_TANK, GAME.T.WATER_COOLER, GAME.T.PRINTER, GAME.T.COUCH, GAME.T.TABLE, GAME.T.SINK, GAME.T.TOILET, GAME.T.URINAL, GAME.T.WHITEBOARD, GAME.T.FAX, GAME.T.FILE_PILE, GAME.T.COMPUTER, GAME.T.PLANT, GAME.T.PHONE, GAME.T.COFFEE]);
 GAME.isSolid = function(x, y) {
-  if (x < 1 || y < 1 || x >= GAME.MAP_W - 1 || y >= GAME.MAP_H - 1) return true;
+  if (x < 0 || y < 0 || x >= GAME.MAP_W || y >= GAME.MAP_H) return true;
+  const t = GAME.map[y] && GAME.map[y][x];
+  if (t === undefined) return true;
+  if (GAME._SOLID_TYPES.has(t)) return true;
   return false;
 };
 
@@ -610,14 +674,16 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
 const SPRITE_W = 24, SPRITE_H = 36;
 
 GAME.drawPlayer = function(ctx, player) {
-  // 插值坐标
-  const px = (player.sx ?? player.x) - 12;
-  const py = (player.sy ?? player.y) - 14;
+  // 放大 1.2×: 身体 20×36, 头半径 8.4 → 8
+  const SCALE = 1.2;
+  const S6 = 6*SCALE|0, S7 = 7*SCALE|0, S8 = 8*SCALE|0, S10= 10*SCALE|0, S12=12*SCALE|0;
+  
+  const px = (player.sx ?? player.x) - S12;
+  const py = (player.sy ?? player.y) - 14*SCALE|0;
 
-  // 身体（保持原像素小人）
   const bob = (Math.sin(GAME.tick * 0.15) * 0.5 + 0.5) * (GAME.sprinting ? 2 : 1);
   const isMoving = GAME.keys.left || GAME.keys.right || GAME.keys.up || GAME.keys.down;
-  const step = isMoving ? (Math.floor(GAME.tick / 6) % 2) : 0;
+  const step = isMoving ? Math.floor(GAME.tick / 6) % 2 : 0;
 
   ctx.save();
   ctx.translate(px, py - bob);
@@ -625,158 +691,149 @@ GAME.drawPlayer = function(ctx, player) {
   // 腿
   ctx.fillStyle = '#2a3a5a';
   if (step === 0) {
-    ctx.fillRect(8, 22, 4, 6);
-    ctx.fillRect(14, 22, 4, 6);
+    ctx.fillRect(S7, 22*SCALE, S4, 6*SCALE);
+    ctx.fillRect(S14, 22*SCALE, S4, 6*SCALE);
   } else {
-    ctx.fillRect(7, 22, 4, 6);
-    ctx.fillRect(15, 22, 6, 6);
+    ctx.fillRect(S6, 22*SCALE, S4, 6*SCALE);
+    ctx.fillRect(S15, 22*SCALE, S6, 6*SCALE);
   }
 
   // 身体/衬衫
   ctx.fillStyle = '#4a80c0';
-  ctx.fillRect(6, 12, 12, 11);
+  ctx.fillRect(S6, 12*SCALE, S12, 11*SCALE);
   ctx.fillStyle = '#3a60a0';
-  ctx.fillRect(6, 21, 12, 2);
+  ctx.fillRect(S6, 21*SCALE, S12, 2*SCALE);
 
   // 领带
   ctx.fillStyle = '#c04040';
-  ctx.fillRect(11, 13, 2, 7);
+  ctx.fillRect(S11, 13*SCALE, 2*SCALE, 7*SCALE);
 
   // 手臂
   ctx.fillStyle = '#f0d8b8';
-  ctx.fillRect(4, 13, 3, 8);
-  ctx.fillRect(17, 13, 3, 8);
+  ctx.fillRect(S4, 13*SCALE, 3*SCALE, 8*SCALE);
+  ctx.fillRect(S17, 13*SCALE, 3*SCALE, 8*SCALE);
 
   // 脖子
   ctx.fillStyle = '#f0d8b8';
-  ctx.fillRect(10, 9, 4, 3);
+  ctx.fillRect(S10, 9*SCALE, S4, 3*SCALE);
 
-  // ===== 立绘圆脑袋 =====
+  // 立绘圆脑袋（放大后半径 8）
   const portrait = imgCache['player'];
+  const HR = 8;
+  const headCx = S12, headCy = 5*SCALE;
   if (portrait && portrait._ok) {
-    // 圆形裁切 + 立绘
-    const headCx = 12, headCy = 5;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.arc(headCx, headCy, HR, 0, Math.PI * 2);
     ctx.closePath();
     ctx.clip();
     const iR = portrait.width / portrait.height;
     let sx, sy, sw, sh;
     if (iR > 1) { sh = portrait.height; sw = portrait.height; sx = (portrait.width - sw)/2; sy = 0; }
     else { sw = portrait.width; sh = portrait.width; sx = 0; sy = (portrait.height - sh)/2; }
-    ctx.drawImage(portrait, sx, sy, sw, sh, headCx-7, headCy-7, 14, 14);
+    ctx.drawImage(portrait, sx, sy, sw, sh, headCx-HR, headCy-HR, HR*2, HR*2);
     ctx.restore();
-    // 圆框
     ctx.strokeStyle = '#2a1810';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.arc(headCx, headCy, HR, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    // fallback: 像素头
     ctx.fillStyle = '#f0d8b8';
-    ctx.fillRect(6, 1, 12, 10);
+    ctx.fillRect(S6, 1, S12, 10*SCALE);
     ctx.fillStyle = '#2a1810';
-    ctx.fillRect(6, 1, 12, 3); // 头发
+    ctx.fillRect(S6, 1, S12, 3*SCALE);
     ctx.fillStyle = '#000';
-    ctx.fillRect(8, 6, 2, 2);
-    ctx.fillRect(14, 6, 2, 2);
-    ctx.fillStyle = '#c06060';
-    ctx.fillRect(10, 9, 4, 1);
+    ctx.fillRect(S8, 6*SCALE, 2*SCALE, 2*SCALE);
+    ctx.fillRect(S14, 6*SCALE, 2*SCALE, 2*SCALE);
   }
 
   ctx.restore();
 };
 
+;
+
 
 
 GAME.drawNPC = function(ctx, npc) {
-  const px = (npc.sx ?? npc.x) - 12;
-  const py = (npc.sy ?? npc.y) - 14;
+  const SCALE = 1.2;
+  const S4 = 4*SCALE|0, S6 = 6*SCALE|0, S7 = 7*SCALE|0, S10 = 10*SCALE|0, S12 = 12*SCALE|0, S14 = 14*SCALE|0;
+  
+  const px = (npc.sx ?? npc.x) - S12;
+  const py = (npc.sy ?? npc.y) - 14*SCALE|0;
 
-  const bob = (Math.sin(GAME.tick * 0.15 + npc.x * 0.1) * 0.5 + 0.5) * 1;
-  const isMoving = Math.abs(npc.vx ?? 0) > 0.01 || Math.abs(npc.vy ?? 0) > 0.01;
+  const bob = (Math.sin(GAME.tick * 0.15 + (npc.x + npc.y) * 0.05) * 0.5 + 0.5) * 1;
+  const isMoving = Math.abs(npc.vx ?? 0) > 0.05 || Math.abs(npc.vy ?? 0) > 0.05 || (npc.tx !== undefined && Math.abs(npc.x - npc.tx) > 2);
   const step = isMoving ? Math.floor(GAME.tick / 8) % 2 : 0;
 
-  // 根据 npc.type 选立绘 key
   const portraitKey = npc.type || 'coworker';
   const portrait = imgCache[portraitKey] || imgCache['coworker'];
 
-  // 根据 type 选衣服颜色
-  const bodyColors = {
-    zengzong: ['#6a5030', '#4a3020'],  // 西装深棕
-    receptionist: ['#c04860', '#803040'],
-    xiaojie: ['#4a80c0', '#3a60a0'],
-    xushifu: ['#705030', '#503010'],
-    wangjie: ['#8040a0', '#602080'],
-    xiaoxu: ['#4080a0', '#206080'],
-    xiaocang: ['#40a060', '#208040'],
-    xiaopang: ['#b08040', '#906020'],
-    coworker: ['#6080a0', '#406080']
-  };
-  const colors = bodyColors[portraitKey] || bodyColors.coworker;
+  const bc = npc.color || '#4a80c0';
+  const bcd = npc.colorDark || '#3a60a0';
 
   ctx.save();
   ctx.translate(px, py - bob);
 
   // 腿
-  ctx.fillStyle = colors[1];
+  ctx.fillStyle = '#2a3a4a';
   if (step === 0) {
-    ctx.fillRect(8, 22, 4, 6);
-    ctx.fillRect(14, 22, 4, 6);
+    ctx.fillRect(S7, 22*SCALE, S4, 6*SCALE);
+    ctx.fillRect(S14, 22*SCALE, S4, 6*SCALE);
   } else {
-    ctx.fillRect(7, 22, 4, 6);
-    ctx.fillRect(15, 22, 6, 6);
+    ctx.fillRect(S6, 22*SCALE, S4, 6*SCALE);
+    ctx.fillRect(S15, 22*SCALE, S6, 6*SCALE);
   }
 
   // 身体
-  ctx.fillStyle = colors[0];
-  ctx.fillRect(6, 12, 12, 11);
-  ctx.fillStyle = colors[1];
-  ctx.fillRect(6, 21, 12, 2);
+  ctx.fillStyle = bc;
+  ctx.fillRect(S6, 12*SCALE, S12, 11*SCALE);
+  ctx.fillStyle = bcd;
+  ctx.fillRect(S6, 21*SCALE, S12, 2*SCALE);
 
   // 手臂
   ctx.fillStyle = '#f0d8b8';
-  ctx.fillRect(4, 13, 3, 8);
-  ctx.fillRect(17, 13, 3, 8);
+  ctx.fillRect(S4, 13*SCALE, 3*SCALE, 8*SCALE);
+  ctx.fillRect(S17, 13*SCALE, 3*SCALE, 8*SCALE);
 
   // 脖子
   ctx.fillStyle = '#f0d8b8';
-  ctx.fillRect(10, 9, 4, 3);
+  ctx.fillRect(S10, 9*SCALE, S4, 3*SCALE);
 
-  // 立绘圆脑袋
+  // 立绘圆脑袋（半径 8）
+  const HR = 8;
+  const headCx = S12, headCy = 5*SCALE;
   if (portrait && portrait._ok) {
-    const headCx = 12, headCy = 5;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.arc(headCx, headCy, HR, 0, Math.PI * 2);
     ctx.closePath();
     ctx.clip();
     const iR = portrait.width / portrait.height;
     let sx, sy, sw, sh;
     if (iR > 1) { sh = portrait.height; sw = portrait.height; sx = (portrait.width - sw)/2; sy = 0; }
     else { sw = portrait.width; sh = portrait.width; sx = 0; sy = (portrait.height - sh)/2; }
-    ctx.drawImage(portrait, sx, sy, sw, sh, headCx-7, headCy-7, 14, 14);
+    ctx.drawImage(portrait, sx, sy, sw, sh, headCx-HR, headCy-HR, HR*2, HR*2);
     ctx.restore();
     ctx.strokeStyle = '#2a1810';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.arc(headCx, headCy, HR, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    // fallback
-    ctx.fillStyle = '#f0d8b8';
-    ctx.fillRect(6, 1, 12, 10);
-    ctx.fillStyle = '#2a1810';
-    ctx.fillRect(6, 1, 12, 3);
+    ctx.fillStyle = npc.faceStyle === 'long' ? '#f5c99a' : '#f5c99a';
+    ctx.fillRect(S6, 1, S12, 10*SCALE);
+    ctx.fillStyle = npc.hairColor || '#2a1810';
+    ctx.fillRect(S6, 1, S12, 3*SCALE);
     ctx.fillStyle = '#000';
-    ctx.fillRect(8, 6, 2, 2);
-    ctx.fillRect(14, 6, 2, 2);
+    ctx.fillRect(S8, 6*SCALE, 2*SCALE, 2*SCALE);
+    ctx.fillRect(S14, 6*SCALE, 2*SCALE, 2*SCALE);
   }
 
   ctx.restore();
 };
+
+;
 
 
 
@@ -794,7 +851,7 @@ GAME.getInteractable = function() {
     [T.DOOR]:"🚪下班",[T.CLOCK]:"⏰看时间",[T.FILE_PILE]:"📂整理文件"
   };
   const TYPES = Object.keys(HINTS).map(k=>parseInt(k));
-  for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++) {
+  for (let dy=-2;dy<=2;dy++) for (let dx=-2;dx<=2;dx++) {
     const x=tx+dx,y=ty+dy;
     if(x<0||y<0||x>=GAME.MAP_W||y>=GAME.MAP_H) continue;
     const t = GAME.map[y][x];
@@ -802,7 +859,7 @@ GAME.getInteractable = function() {
   }
   if (GAME.npcs) for (const n of GAME.npcs) {
     const dx=n.x-p.x, dy=n.y-p.y;
-    if (dx*dx+dy*dy < 36*36) return { type:"npc", npc:n, hint:"和"+n.name+"对话" };
+    if (dx*dx+dy*dy < 50*50) return { type:"npc", npc:n, hint:"和"+n.name+"对话" };
   }
   return null;
 };
@@ -916,23 +973,36 @@ GAME.init = function() {
   GAME.playerTitle = GAME.playerTitle;
 
   GAME.player = {
-    x: 5*GAME.TILE+GAME.TILE/2, y: 14*GAME.TILE+GAME.TILE/2,
+    x: 5*GAME.TILE+GAME.TILE/2, y: 42*GAME.TILE+GAME.TILE/2,
     facing: 'down', frame: 0, frameTimer: 0, speed: 1.4,
     hp: GAME.hp, maxHp: GAME.maxHp, tasksDone: 0,
     collideRadius: 7,
     stamina: GAME.stamina, maxStamina: GAME.maxStamina
   };
   GAME.lastMoveX = GAME.player.x; GAME.lastMoveY = GAME.player.y;
-  GAME.spawnNPCs();
-  GAME.generateDailyTasks(GAME.day);
-  GAME.setupAudio();
-  GAME.bindInput();
+  GAME.spawnNPCs = function() {
+  const T = GAME.TILE;
+  const pos = (gx, gy) => ({ x: gx*T+8, y: gy*T+8 });
 
-  GAME.affection = GAME.affection || {
-    xiaojie: 10, receptionist: 20, zengzong: 15,
-    xushifu: 15, coworker: 10,
-    wangjie: 15, xiaoxu: 15, xiaocang: 15, xiaopang: 15
-  };
+  GAME.npcs = [
+    // 前台小美 — 守前台区 row 3-6, x 2-6
+    Object.assign(pos(4, 5), { facing:'up', frame:0, name:'前台小美', role:'receptionist', type:'receptionist', color:'#88ccff', colorDark:'#5599cc', colorLight:'#aaeeff', hairColor:'#4a2a1a', hairHighlight:'#6a4a3a', eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', homeX:pos(4,5).x, homeY:pos(4,5).y, tx:pos(4,5).x, ty:pos(4,5).y, state:'working', patrolPath:[{x:pos(4,5).x,y:pos(4,5).y},{x:pos(10,5).x,y:pos(5,5).y},{x:pos(10,21).x,y:pos(20,21).y},{x:pos(4,5).x,y:pos(4,5).y}], patrolIdx:0, patrolling:false }),
+    // 赵总 — CEO 办公室 row 4-9, x 61-70
+    Object.assign(pos(66, 6), { facing:'down', frame:0, name:'赵总', role:'ceo', type:'zengzong', color:'#2a2a3a', colorDark:'#1a1a28', colorLight:'#4a4a5a', hairColor:'#dddddd', hairHighlight:'#ffffff', eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'gold', faceStyle:'long', homeX:pos(66,6).x, homeY:pos(66,6).y, tx:pos(66,6).x, ty:pos(66,6).y, state:'working', patrolPath:[{x:pos(66,6).x,y:pos(66,6).y},{x:pos(62,6).x,y:pos(62,6).y},{x:pos(66,8).x,y:pos(66,8).y},{x:pos(68,6).x,y:pos(68,6).y},{x:pos(66,6).x,y:pos(66,6).y}], patrolIdx:0, patrolling:false }),
+    // 王姐 — 工位 C 组主管 row 7-12, x 45-60
+    Object.assign(pos(47, 9), { facing:'up', frame:0, name:'王姐', role:'leader', type:'wangjie', color:'#aa4a5a', colorDark:'#772a3a', colorLight:'#cc6a7a', hairColor:'#3a2410', hairHighlight:'#5a4430', eyeColor:'#3a2418', hasGlasses:true, glassesStyle:'square', faceStyle:'long', homeX:pos(47,9).x, homeY:pos(47,9).y, tx:pos(47,9).x, ty:pos(47,9).y, state:'working', patrolPath:[{x:pos(47,9).x,y:pos(47,9).y},{x:pos(55,9).x,y:pos(55,9).y},{x:pos(47,12).x,y:pos(47,12).y},{x:pos(40,12).x,y:pos(40,12).y},{x:pos(47,9).x,y:pos(47,9).y}], patrolIdx:0, patrolling:false }),
+    // 小许 — 工位 A 组 row 7-12, x 2-17
+    Object.assign(pos(5, 12), { facing:'up', frame:0, name:'小许', role:'friendly', type:'xiaoxu', color:'#c0b090', colorDark:'#908070', colorLight:'#e0d0b0', hairColor:'#5a4838', hairHighlight:'#7a6858', eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'gold', faceStyle:'round', homeX:pos(5,12).x, homeY:pos(5,12).y, tx:pos(5,12).x, ty:pos(5,12).y, state:'working' }),
+    // 小苍 — 工位 B 组 row 7-12, x 25-40
+    Object.assign(pos(27, 12), { facing:'up', frame:0, name:'小苍', role:'sloppy', type:'xiaocang', color:'#7a7a5a', colorDark:'#5a5a3a', colorLight:'#9a9a7a', hairColor:'#1a0a0a', hairHighlight:'#3a1a1a', eyeColor:'#1a0a0a', hasGlasses:true, glassesStyle:'thick', faceStyle:'round', homeX:pos(27,12).x, homeY:pos(27,12).y, tx:pos(27,12).x, ty:pos(27,12).y, state:'working' }),
+    // 小胖 — 工位 B 组 row 7-12, x 25-40
+    Object.assign(pos(31, 12), { facing:'up', frame:0, name:'小胖', role:'jelly', type:'xiaopang', color:'#cc8866', colorDark:'#aa6644', colorLight:'#eeaa88', hairColor:'#2a1a0a', hairHighlight:'#4a2a1a', eyeColor:'#2a1a0a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', homeX:pos(31,12).x, homeY:pos(31,12).y, tx:pos(31,12).x, ty:pos(31,12).y, state:'working' }),
+    // 奶茶 — 工位 D 组 row 19-24, x 25-40
+    Object.assign(pos(29, 22), { facing:'up', frame:0, name:'奶茶', role:'coworker', type:'milktea', color:'#a0c0d0', colorDark:'#708090', colorLight:'#c0d0e0', hairColor:'#3a1a5a', hairHighlight:'#5a3a7a', eyeColor:'#2a0a3a', hasGlasses:false, glassesStyle:'none', faceStyle:'round', homeX:pos(29,22).x, homeY:pos(29,22).y, tx:pos(29,22).x, ty:pos(29,22).y, state:'working' }),
+    // 休息王 — 工位 E 组 row 19-24, x 45-58
+    Object.assign(pos(50, 22), { facing:'up', frame:0, name:'休息王', role:'friendly', type:'xiuxi', color:'#b89070', colorDark:'#886040', colorLight:'#d8b090', hairColor:'#4a2a1a', hairHighlight:'#6a4a3a', eyeColor:'#2a1a0a', hasGlasses:true, glassesStyle:'thick', faceStyle:'round', homeX:pos(50,22).x, homeY:pos(50,22).y, tx:pos(50,22).x, ty:pos(50,22).y, state:'working' })
+  ];
+};
   GAME.affectionEventFired = GAME.affectionEventFired || {};
 };
 
@@ -1708,8 +1778,7 @@ GAME.updateNPCs = function() {
   }
 
   GAME.npcs.forEach(npc => {
-    const nr = 7;
-    if (npc.homeX === undefined) { npc.homeX = npc.x; npc.homeY = npc.y; npc.state = 'working'; npc.stateTimer = 0; }
+        if (npc.homeX === undefined) { npc.homeX = npc.x; npc.homeY = npc.y; npc.state = 'working'; npc.stateTimer = 0; }
 
     if (npc.role === 'receptionist' || npc.type === 'xiaojie') {
       // 前台小美 90% 时间站前台，10% 游走取文件/倒水
@@ -1806,7 +1875,63 @@ GAME.updateNPCs = function() {
     const dx = npc.tx - npc.x, dy = npc.ty - npc.y;
     const dist = Math.sqrt(dx*dx + dy*dy);
     if (dist < 2) return;
-    const spd = (npc.type === 'zengzong') ? 0.9 : 0.5;
+
+    // ===== 对话时停下 =====
+    if (GAME.inDialog && GAME.dialogNPC === npc) return;
+
+    // ===== 时段行为 =====
+    const period = GAME.currentPeriod;
+    if (npc.state !== 'patrolling' && !npc.patrolPath) {
+      // 根据时段随机切换任务（概率触发，避免抖动）
+      if (!npc._periodCheck || GAME.tick - npc._periodCheck > 600) {
+        npc._periodCheck = GAME.tick;
+        if (period === 'noon' && Math.random() < 0.02) {
+          // 午休：去茶水间/饮水机
+          npc.state = 'lunchBreak';
+          const w = GAME._npcCache && GAME._npcCache.water;
+          const fr = GAME._npcCache && GAME._npcCache.fridge;
+          if (fr && Math.random() < 0.6) { npc.tx = fr.x; npc.ty = fr.y; }
+          else if (w) { npc.tx = w.x; npc.ty = w.y; }
+        } else if (period === 'rush' && Math.random() < 0.015) {
+          // 下班：回工位收拾
+          npc.state = 'wrappingUp';
+          npc.tx = npc.homeX; npc.ty = npc.homeY;
+        } else if (period === 'afternoon' && Math.random() < 0.01) {
+          // 下午：可能去复印区
+          const f = GAME._npcCache && GAME._npcCache.fax;
+          if (f && Math.random() < 0.4) { npc.state = 'sendFax'; npc.tx = f.x; npc.ty = f.y; }
+        } else if (period === 'morning' && Math.random() < 0.005) {
+          // 上午小概率开始巡逻
+          if (npc.patrolPath) { npc.patrolling = true; npc.patrolIdx = 0; }
+        }
+      }
+    }
+
+    // ===== NPC 互斥避让 =====
+    const nr = 7;
+    let finalSpeed = (npc.type === 'zengzong') ? 0.9 : (npc.role === 'leader' ? 0.6 : 0.5);
+    // 检查附近 NPC
+    GAME.npcs.forEach(other => {
+      if (other === npc) return;
+      const ox = other.x - npc.x, oy = other.y - npc.y;
+      const dist = Math.sqrt(ox*ox + oy*oy);
+      if (dist > 0 && dist < 20) {
+        // 非常近：减速 + 推开
+        finalSpeed *= 0.3;
+        if (dist < 10) {
+          const pushX = ox / dist * 0.5;
+          const pushY = oy / dist * 0.5;
+          if (!GAME.checkCollision(npc.x + pushX, npc.y, nr)) npc.x += pushX;
+          if (!GAME.checkCollision(npc.x, npc.y + pushY, nr)) npc.y += pushY;
+        }
+      }
+      // 避免穿玩家
+      const pdx = GAME.player.x - npc.x, pdy = GAME.player.y - npc.y;
+      const pd = Math.sqrt(pdx*pdx + pdy*pdy);
+      if (pd > 0 && pd < 16) finalSpeed *= 0.4;
+    });
+
+    const spd = finalSpeed;
     const nx = npc.x + dx/dist*spd;
     const ny = npc.y + dy/dist*spd;
     if (!GAME.checkCollision(nx, npc.y, nr)) npc.x = nx; else npc.tx = npc.x;
@@ -1888,9 +2013,23 @@ GAME.update = function() {
 };
 
 GAME.updateCamera = function() {
-  GAME.camera.x = 0;
-  GAME.camera.y = 0;
-};
+  const P = GAME.player;
+  const T = GAME.TILE;
+  const TW = GAME.MAP_W * T, TH = GAME.MAP_H * T;
+  const VW = GAME.W, VH = GAME.H;
+
+  // 目标：玩家居中
+  let tx = P.x - VW / 2;
+  let ty = P.y - VH / 2;
+
+  // 边界钳制
+  tx = Math.max(0, Math.min(tx, Math.max(0, TW - VW)));
+  ty = Math.max(0, Math.min(ty, Math.max(0, TH - VH)));
+
+  // 平滑插值（lerp）
+  GAME.camera.x += (tx - GAME.camera.x) * 0.12;
+  GAME.camera.y += (ty - GAME.camera.y) * 0.12;
+};;
 
 // ==================== v4.0 随机事件 (扩展) ====================
 GAME.RANDOM_EVENTS = [
@@ -2035,6 +2174,12 @@ GAME.drawTileSprite = function(ctx, tx, ty, tile) {
 
   // 跳过这些（画椅子/桌子/地毯的视觉已经在背景图上了）
   if ([T.CHAIR, T.DESK, T.TABLE, T.RUG].includes(tile)) return;
+  // 道具整体放大 1.3×（保持居中）
+  ctx.save();
+  const _SC = 1.3;
+  ctx.translate(x + TILE/2, y + TILE/2);
+  ctx.scale(_SC, _SC);
+  ctx.translate(-(x + TILE/2), -(y + TILE/2));
 
   switch (tile) {
     case T.PRINTER: {
@@ -2076,7 +2221,8 @@ GAME.drawTileSprite = function(ctx, tx, ty, tile) {
       ctx.fillStyle = '#6a7a8a';
       for(let i=0;i<3;i++) for(let j=0;j<3;j++){
         ctx.fillRect(x+4+j*4, y+10+i*3, 2, 2);
-      }
+        ctx.restore();
+}
       break;
     }
     case T.COFFEE: {
