@@ -610,183 +610,175 @@ GAME.drawTile = function(ctx, type, px, py, tick) {
 const SPRITE_W = 24, SPRITE_H = 36;
 
 GAME.drawPlayer = function(ctx, player) {
-  const c = GAME.C;
-  const bob = Math.floor(Math.sin(GAME.tick*0.1)*1.5);
-  const step = player.frame;
-  const _px = player.sx ?? player.x, _py = player.sy ?? player.y;
-  const px = _px - 12, py = _py - 14 - bob;
+  // 插值坐标
+  const px = (player.sx ?? player.x) - 12;
+  const py = (player.sy ?? player.y) - 14;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(px+4, py+29, 16, 3);
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ctx.fillRect(px+6, py+31, 12, 2);
+  // 身体（保持原像素小人）
+  const bob = (Math.sin(GAME.tick * 0.15) * 0.5 + 0.5) * (GAME.sprinting ? 2 : 1);
+  const isMoving = GAME.keys.left || GAME.keys.right || GAME.keys.up || GAME.keys.down;
+  const step = isMoving ? (Math.floor(GAME.tick / 6) % 2) : 0;
 
-  const footOffset = step === 1 ? 1 : 0;
-  ctx.fillStyle = c.se_shade;
-  ctx.fillRect(px+6-footOffset, py+27, 5, 3);
-  ctx.fillRect(px+13+footOffset, py+27, 5, 3);
-  ctx.fillStyle = '#111';
-  ctx.fillRect(px+6-footOffset, py+26, 5, 1);
-  ctx.fillRect(px+13+footOffset, py+26, 5, 1);
-  ctx.fillStyle = c.se;
-  ctx.fillRect(px+6, py+25, 5, 1);
-  ctx.fillRect(px+13, py+25, 5, 1);
+  ctx.save();
+  ctx.translate(px, py - bob);
 
-  ctx.fillStyle = c.sp;
-  ctx.fillRect(px+6, py+18, 5, 7);
-  ctx.fillRect(px+13, py+18, 5, 7);
-  ctx.fillStyle = c.sp_dark;
-  ctx.fillRect(px+10, py+18, 4, 7);
-  ctx.fillRect(px+6, py+23, 5, 2);
-  ctx.fillRect(px+13, py+23, 5, 2);
-  ctx.fillStyle = '#6a8ab8';
-  ctx.fillRect(px+7, py+18, 1, 6);
-  ctx.fillRect(px+14, py+18, 1, 6);
+  // 腿
+  ctx.fillStyle = '#2a3a5a';
+  if (step === 0) {
+    ctx.fillRect(8, 22, 4, 6);
+    ctx.fillRect(14, 22, 4, 6);
+  } else {
+    ctx.fillRect(7, 22, 4, 6);
+    ctx.fillRect(15, 22, 6, 6);
+  }
 
-  ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+17, 2, 2);
-  ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+18, 1, 1);
+  // 身体/衬衫
+  ctx.fillStyle = '#4a80c0';
+  ctx.fillRect(6, 12, 12, 11);
+  ctx.fillStyle = '#3a60a0';
+  ctx.fillRect(6, 21, 12, 2);
 
-  ctx.fillStyle = c.sh_dark; ctx.fillRect(px+5, py+10, 1, 8);
-  ctx.fillStyle = c.sh;
-  ctx.fillRect(px+6, py+11, 12, 7);
-  ctx.fillStyle = c.sh_collar; ctx.fillRect(px+9, py+10, 6, 2);
+  // 领带
+  ctx.fillStyle = '#c04040';
+  ctx.fillRect(11, 13, 2, 7);
 
-  ctx.fillStyle = c.sh; ctx.fillRect(px+3, py+12, 3, 6);
-  ctx.fillRect(px+18, py+12, 3, 6);
-  ctx.fillStyle = c.sh_dark;
-  ctx.fillRect(px+3, py+17, 3, 1);
-  ctx.fillRect(px+18, py+17, 3, 1);
-  ctx.fillStyle = c.sk; ctx.fillRect(px+3, py+18, 3, 3);
-  ctx.fillRect(px+18, py+18, 3, 3);
-  ctx.fillStyle = c.sk_shade;
-  ctx.fillRect(px+3, py+20, 3, 1);
-  ctx.fillRect(px+18, py+20, 3, 1);
+  // 手臂
+  ctx.fillStyle = '#f0d8b8';
+  ctx.fillRect(4, 13, 3, 8);
+  ctx.fillRect(17, 13, 3, 8);
 
-  ctx.fillStyle = c.sk;
-  ctx.fillRect(px+6, py+5, 12, 7);
-  ctx.fillRect(px+5, py+6, 1, 5);
-  ctx.fillRect(px+18, py+6, 1, 5);
-  ctx.fillStyle = c.sk_shade;
-  ctx.fillRect(px+6, py+11, 12, 1);
-  ctx.fillRect(px+5, py+10, 1, 1);
-  ctx.fillRect(px+18, py+10, 1, 1);
+  // 脖子
+  ctx.fillStyle = '#f0d8b8';
+  ctx.fillRect(10, 9, 4, 3);
 
-  ctx.fillStyle = c.hr_dark;
-  ctx.fillRect(px+5, py+2, 14, 4);
-  ctx.fillRect(px+5, py+5, 2, 2);
-  ctx.fillRect(px+17, py+5, 2, 2);
-  ctx.fillRect(px+4, py+4, 1, 3);
-  ctx.fillRect(px+19, py+4, 1, 3);
-  ctx.fillStyle = c.hr;
-  ctx.fillRect(px+6, py+3, 12, 2);
-  ctx.fillStyle = c.hr_light;
-  ctx.fillRect(px+7, py+2, 4, 1);
-  ctx.fillRect(px+13, py+2, 3, 1);
+  // ===== 立绘圆脑袋 =====
+  const portrait = imgCache['player'];
+  if (portrait && portrait._ok) {
+    // 圆形裁切 + 立绘
+    const headCx = 12, headCy = 5;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    const iR = portrait.width / portrait.height;
+    let sx, sy, sw, sh;
+    if (iR > 1) { sh = portrait.height; sw = portrait.height; sx = (portrait.width - sw)/2; sy = 0; }
+    else { sw = portrait.width; sh = portrait.width; sx = 0; sy = (portrait.height - sh)/2; }
+    ctx.drawImage(portrait, sx, sy, sw, sh, headCx-7, headCy-7, 14, 14);
+    ctx.restore();
+    // 圆框
+    ctx.strokeStyle = '#2a1810';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // fallback: 像素头
+    ctx.fillStyle = '#f0d8b8';
+    ctx.fillRect(6, 1, 12, 10);
+    ctx.fillStyle = '#2a1810';
+    ctx.fillRect(6, 1, 12, 3); // 头发
+    ctx.fillStyle = '#000';
+    ctx.fillRect(8, 6, 2, 2);
+    ctx.fillRect(14, 6, 2, 2);
+    ctx.fillStyle = '#c06060';
+    ctx.fillRect(10, 9, 4, 1);
+  }
 
-  ctx.fillStyle = '#2a1a0a';
-  ctx.fillRect(px+9, py+8, 2, 2);
-  ctx.fillRect(px+13, py+8, 2, 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(px+9, py+8, 1, 1);
-  ctx.fillRect(px+13, py+8, 1, 1);
-
-  ctx.fillStyle = '#d88888';
-  ctx.fillRect(px+11, py+10, 2, 1);
+  ctx.restore();
 };
+
+
 
 GAME.drawNPC = function(ctx, npc) {
-  const c = GAME.C;
-  const bob = npc.sit ? -6 : Math.floor(Math.sin(GAME.tick*0.08 + npc.x)*1);
-  const step = npc.sit ? 0 : Math.floor(GAME.tick/10) % 2;
-  const _nx = npc.sx ?? npc.x, _ny = npc.sy ?? npc.y;
-  const px = _nx - 12, py = _ny - 14 - bob;
-  const type = npc.type || 'coworker';
+  const px = (npc.sx ?? npc.x) - 12;
+  const py = (npc.sy ?? npc.y) - 14;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(px+4, py+28, 16, 3);
-  ctx.fillStyle = 'rgba(0,0,0,0.15)';
-  ctx.fillRect(px+6, py+30, 12, 2);
+  const bob = (Math.sin(GAME.tick * 0.15 + npc.x * 0.1) * 0.5 + 0.5) * 1;
+  const isMoving = Math.abs(npc.vx ?? 0) > 0.01 || Math.abs(npc.vy ?? 0) > 0.01;
+  const step = isMoving ? Math.floor(GAME.tick / 8) % 2 : 0;
 
-  const shirt = npc.color, shirtDark = npc.colorDark || '#444466';
-  const shirtLight = npc.colorLight || '#aabbee';
-  const skin = c.sk, skinShade = c.sk_shade;
+  // 根据 npc.type 选立绘 key
+  const portraitKey = npc.type || 'coworker';
+  const portrait = imgCache[portraitKey] || imgCache['coworker'];
 
-  const footOffset = step === 1 ? 1 : 0;
-  let shoeColor = c.se_shade, shoeColorTop = c.se;
-  if (type === 'zengzong') { shoeColor = '#1a0a0a'; shoeColorTop = '#3a1a1a'; }
-  else if (type === 'xushifu') { shoeColor = '#2a1a0a'; shoeColorTop = '#4a2a1a'; }
-  ctx.fillStyle = shoeColor;
-  ctx.fillRect(px+6-footOffset, py+26, 5, 3);
-  ctx.fillRect(px+13+footOffset, py+26, 5, 3);
-  ctx.fillStyle = '#111';
-  ctx.fillRect(px+6-footOffset, py+25, 5, 1);
-  ctx.fillRect(px+13+footOffset, py+25, 5, 1);
-  ctx.fillStyle = shoeColorTop;
-  ctx.fillRect(px+6, py+24, 5, 1); ctx.fillRect(px+13, py+24, 5, 1);
+  // 根据 type 选衣服颜色
+  const bodyColors = {
+    zengzong: ['#6a5030', '#4a3020'],  // 西装深棕
+    receptionist: ['#c04860', '#803040'],
+    xiaojie: ['#4a80c0', '#3a60a0'],
+    xushifu: ['#705030', '#503010'],
+    wangjie: ['#8040a0', '#602080'],
+    xiaoxu: ['#4080a0', '#206080'],
+    xiaocang: ['#40a060', '#208040'],
+    xiaopang: ['#b08040', '#906020'],
+    coworker: ['#6080a0', '#406080']
+  };
+  const colors = bodyColors[portraitKey] || bodyColors.coworker;
 
-  let pantColor = '#5a5a6a', pantHighlight = '#7a7a8a';
-  if (type === 'zengzong') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
-  else if (type === 'xushifu') { pantColor = '#1a1a2a'; pantHighlight = '#3a3a4a'; }
-  ctx.fillStyle = pantColor;
-  ctx.fillRect(px+6, py+18, 5, 7); ctx.fillRect(px+13, py+18, 5, 7);
-  ctx.fillStyle = '#1a1a2a';
-  ctx.fillRect(px+10, py+18, 4, 7);
-  ctx.fillRect(px+6, py+23, 5, 2); ctx.fillRect(px+13, py+23, 5, 2);
-  ctx.fillStyle = pantHighlight;
-  ctx.fillRect(px+7, py+18, 1, 6); ctx.fillRect(px+14, py+18, 1, 6);
+  ctx.save();
+  ctx.translate(px, py - bob);
 
-  ctx.fillStyle = '#3a3a50'; ctx.fillRect(px+6, py+16, 12, 2);
-  if (type === 'zengzong') {
-    ctx.fillStyle = '#ffd93d'; ctx.fillRect(px+11, py+16, 2, 2);
-    ctx.fillStyle = '#aa8800'; ctx.fillRect(px+12, py+17, 1, 1);
-  } else if (type === 'xiaojie') {
-    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+11, py+16, 2, 2);
+  // 腿
+  ctx.fillStyle = colors[1];
+  if (step === 0) {
+    ctx.fillRect(8, 22, 4, 6);
+    ctx.fillRect(14, 22, 4, 6);
+  } else {
+    ctx.fillRect(7, 22, 4, 6);
+    ctx.fillRect(15, 22, 6, 6);
   }
 
-  ctx.fillStyle = shirtDark; ctx.fillRect(px+5, py+6, 1, 11);
-  ctx.fillRect(px+18, py+6, 1, 11);
-  ctx.fillStyle = shirt; ctx.fillRect(px+6, py+7, 12, 10);
-  ctx.fillStyle = shirtLight; ctx.fillRect(px+7, py+7, 2, 3);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(px+16, py+7, 2, 10);
+  // 身体
+  ctx.fillStyle = colors[0];
+  ctx.fillRect(6, 12, 12, 11);
+  ctx.fillStyle = colors[1];
+  ctx.fillRect(6, 21, 12, 2);
 
-  if (type === 'zengzong') {
-    ctx.fillStyle = '#1a1a2a'; ctx.fillRect(px+4, py+7, 2, 10);
-    ctx.fillRect(px+18, py+7, 2, 10);
-    ctx.fillStyle = '#0a0a14'; ctx.fillRect(px+5, py+7, 1, 10);
-    ctx.fillRect(px+18, py+7, 1, 10);
-    ctx.fillStyle = '#fff'; ctx.fillRect(px+9, py+7, 6, 2);
-    ctx.fillStyle = '#e0e0e0'; ctx.fillRect(px+9, py+8, 6, 1);
-    ctx.fillStyle = '#6a1a2a'; ctx.fillRect(px+11, py+8, 2, 8);
-    ctx.fillStyle = '#aa2a3a'; ctx.fillRect(px+11, py+9, 2, 6);
-    ctx.fillStyle = '#cc3344'; ctx.fillRect(px+11, py+10, 2, 1);
-    ctx.fillStyle = '#8a1a2a'; ctx.fillRect(px+10, py+7, 4, 2);
-  } else if (type === 'xushifu') {
-    ctx.fillStyle = '#6a9abc'; ctx.fillRect(px+4, py+7, 2, 10);
-    ctx.fillRect(px+18, py+7, 2, 10);
-    ctx.fillStyle = '#4a7a9c'; ctx.fillRect(px+5, py+7, 1, 10);
-    ctx.fillRect(px+18, py+7, 1, 10);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(px+8, py+7, 8, 4);
-    ctx.fillStyle = '#e8e8e8'; ctx.fillRect(px+8, py+8, 8, 1);
-    ctx.fillStyle = '#a8cce0'; ctx.fillRect(px+7, py+9, 10, 8);
-    ctx.fillStyle = '#88b4d4'; ctx.fillRect(px+7, py+9, 1, 8);
-    ctx.fillRect(px+16, py+9, 1, 8);
-    ctx.fillStyle = '#d4446a'; ctx.fillRect(px+9, py+8, 6, 1);
-  } else if (type === 'xiaojie') {
-    ctx.fillStyle = '#cc5577'; ctx.fillRect(px+5, py+7, 2, 9);
-    ctx.fillRect(px+17, py+7, 2, 9);
-    ctx.fillStyle = '#ff88aa'; ctx.fillRect(px+6, py+7, 1, 7);
-    ctx.fillRect(px+17, py+7, 1, 7);
-    ctx.fillStyle = '#fff'; ctx.fillRect(px+8, py+7, 8, 2);
-    ctx.fillStyle = '#f0f0f0'; ctx.fillRect(px+8, py+8, 8, 1);
-    ctx.fillStyle = '#ff3366'; ctx.fillRect(px+9, py+8, 6, 1);
+  // 手臂
+  ctx.fillStyle = '#f0d8b8';
+  ctx.fillRect(4, 13, 3, 8);
+  ctx.fillRect(17, 13, 3, 8);
+
+  // 脖子
+  ctx.fillStyle = '#f0d8b8';
+  ctx.fillRect(10, 9, 4, 3);
+
+  // 立绘圆脑袋
+  if (portrait && portrait._ok) {
+    const headCx = 12, headCy = 5;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    const iR = portrait.width / portrait.height;
+    let sx, sy, sw, sh;
+    if (iR > 1) { sh = portrait.height; sw = portrait.height; sx = (portrait.width - sw)/2; sy = 0; }
+    else { sw = portrait.width; sh = portrait.width; sx = 0; sy = (portrait.height - sh)/2; }
+    ctx.drawImage(portrait, sx, sy, sw, sh, headCx-7, headCy-7, 14, 14);
+    ctx.restore();
+    ctx.strokeStyle = '#2a1810';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(headCx, headCy, 7, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // fallback
+    ctx.fillStyle = '#f0d8b8';
+    ctx.fillRect(6, 1, 12, 10);
+    ctx.fillStyle = '#2a1810';
+    ctx.fillRect(6, 1, 12, 3);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(8, 6, 2, 2);
+    ctx.fillRect(14, 6, 2, 2);
   }
 
-  ctx.fillStyle = shirt; ctx.fillRect(px+3, py+8, 3, 7); ctx.fillRect(px+18, py+8, 3, 7);
-  ctx.fillStyle = shirtDark; ctx.fillRect(px+3, py+14, 3, 1); ctx.fillRect(px+18, py+14, 3, 1);
-  ctx.fillStyle = shirtLight; ctx.fillRect(px+4, py+8, 1, 5); ctx.fillRect(px+19, py+8, 1, 5);
-  ctx.fillStyle = skin; ctx.fillRect(px+3, py+15, 3, 3); ctx.fillRect(px+18, py+15, 3, 3);
-  ctx.fillStyle = skinShade; ctx.fillRect(px+3, py+17, 3, 1); ctx.fillRect(px+18, py+17, 3, 1);
+  ctx.restore();
 };
+
+
 
 // ==================== 交互 (完全保留) ====================
 GAME.getInteractable = function() {
@@ -1947,23 +1939,28 @@ GAME.render = function() {
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
 
-  ctx.fillStyle = '#1a1a2e';
+  // ===== 黑色清屏 =====
+  ctx.fillStyle = '#0a0a0a';
   ctx.fillRect(0, 0, GAME.W, GAME.H);
 
-  const cx = GAME.camera.x, cy = GAME.camera.y;
-
-  ctx.save();
-  ctx.translate(-cx, -cy);
-
-  // ===== 背景图 =====
+  // ===== 背景图：在 translate(-cx,-cy) 之前画！否则跟着相机飞走 =====
   const bgImg = imgCache['bg_desk'];
   if (bgImg && bgImg._ok) {
-    ctx.drawImage(bgImg, 0, 0);
+    ctx.drawImage(bgImg, 0, 0, GAME.W, GAME.H);
+  } else if (bgImg) {
+    console.warn('[render] bg_desk not loaded yet, _ok=', bgImg._ok);
+  } else {
+    console.warn('[render] bg_desk not in imgCache');
   }
+
+  const cx = GAME.camera.x, cy = GAME.camera.y;
+  ctx.save();
+  ctx.translate(-cx, -cy);
 
   // ===== 收集实体 =====
   const drawList = [];
 
+  // 交互瓦片（画精灵 + 感叹号）
   for (let y = 0; y < GAME.MAP_H; y++) {
     for (let x = 0; x < GAME.MAP_W; x++) {
       const t = GAME.map[y][x];
@@ -1982,7 +1979,8 @@ GAME.render = function() {
 
   drawList.forEach(e => {
     if (e.type === 'tile') {
-      GAME.drawInteractMarker(ctx, e.tx, e.ty, e.tile);
+      GAME.drawTileSprite(ctx, e.tx, e.ty, e.tile);
+      GAME.drawTileMark(ctx, e.tx, e.ty, e.tile);
     } else if (e.type === 'player') {
       GAME.drawPlayer(ctx, e.data);
       GAME.drawNameLabel(ctx, e.data);
@@ -2021,63 +2019,255 @@ GAME.render = function() {
     ctx.restore();
   }
 };
+;
 
 
 
-GAME.drawInteractMarker = function(ctx, tx, ty, tile) {
+
+
+
+GAME.drawTileSprite = function(ctx, tx, ty, tile) {
   const T = GAME.T;
-  const t = GAME.map[ty] ? GAME.map[ty][tx] : null;
-  if (t === undefined) return;
+  const TILE = GAME.TILE;
+  const x = tx * TILE;
+  const y = ty * TILE;
+  const cx = x + TILE / 2;
 
-  const cx = tx * GAME.TILE + GAME.TILE / 2;
-  const cy = ty * GAME.TILE + GAME.TILE / 2;
-  const pulse = (Math.sin(GAME.tick * 0.1) + 1) / 2;
-  const r = 5 + pulse * 3;
+  // 跳过这些（画椅子/桌子/地毯的视觉已经在背景图上了）
+  if ([T.CHAIR, T.DESK, T.TABLE, T.RUG].includes(tile)) return;
 
-  let color = '#ffd93d';
-  let emoji = '!';
   switch (tile) {
-    case T.COMPUTER:  color = '#4af0a0'; emoji = '⬢'; break;
-    case T.PHONE:     color = '#4ac8f0'; emoji = '☎'; break;
-    case T.COFFEE:    color = '#c89060'; emoji = '☕'; break;
-    case T.PRINTER:   color = '#a080ff'; emoji = '🖨'; break;
-    case T.WATER_COOLER: color = '#4ac8f0'; emoji = '💧'; break;
-    case T.FRIDGE:    color = '#f0a04a'; emoji = '❄'; break;
-    case T.FAX:       color = '#ff80c0'; emoji = '📠'; break;
-    case T.FILE_PILE: color = '#d8b080'; emoji = '📄'; break;
-    case T.MICROWAVE: color = '#f0c04a'; emoji = '🍱'; break;
-    case T.SINK:      color = '#80c0f0'; emoji = '🚰'; break;
-    case T.PLANT:     color = '#60d060'; emoji = '🌱'; break;
-    case T.FISH_TANK: color = '#40a0d0'; emoji = '🐟'; break;
-    case T.TOILET:    color = '#ffffff'; emoji = '🚽'; break;
-    case T.URINAL:    color = '#ffffff'; emoji = '🚻'; break;
-    case T.MIRROR:    color = '#c0c0ff'; emoji = '🪞'; break;
-    case T.CHAIR:
-    case T.DESK:
-    case T.TABLE:     return;
-    default: return;
+    case T.PRINTER: {
+      // 打印机 — 米色方盒子 + 出纸口
+      ctx.fillStyle = '#f0e0c8';
+      ctx.fillRect(x+1, y+4, TILE-2, TILE-6);
+      ctx.fillStyle = '#a09078';
+      ctx.fillRect(x+1, y+4, TILE-2, 3); // 顶
+      ctx.fillStyle = '#d8c8a8';
+      ctx.fillRect(x+3, y+10, TILE-6, 8); // 纸仓
+      ctx.fillStyle = '#3a3a4a';
+      ctx.fillRect(x+4, y+11, TILE-8, 3);
+      // 出的纸
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x+6, y+TILE-4, 8, 4);
+      break;
+    }
+    case T.FRIDGE: {
+      // 冰箱 — 淡蓝灰方盒子 + 把手
+      ctx.fillStyle = '#a8b4c0';
+      ctx.fillRect(x+2, y+2, TILE-4, TILE-4);
+      ctx.fillStyle = '#8a98a8';
+      ctx.fillRect(x+2, y+2, TILE-4, 2);
+      ctx.fillRect(x+2, y+TILE-3, TILE-4, 2);
+      ctx.fillStyle = '#c8d4e0';
+      ctx.fillRect(x+4, y+4, 6, TILE-8); // 门
+      ctx.fillStyle = '#5a6a7a';
+      ctx.fillRect(x+6, y+8, 1, 6); // 把手
+      break;
+    }
+    case T.PHONE: {
+      // 电话 — 米色底座 + 听筒 + 数字键区
+      ctx.fillStyle = '#e8dcc0';
+      ctx.fillRect(x+2, y+6, TILE-4, TILE-9);
+      ctx.fillStyle = '#c8b898';
+      ctx.fillRect(x+2, y+6, TILE-4, 2); // 顶
+      ctx.fillStyle = '#a09880';
+      ctx.fillRect(x+5, y+3, TILE-10, 5); // 听筒
+      ctx.fillStyle = '#6a7a8a';
+      for(let i=0;i<3;i++) for(let j=0;j<3;j++){
+        ctx.fillRect(x+4+j*4, y+10+i*3, 2, 2);
+      }
+      break;
+    }
+    case T.COFFEE: {
+      // 咖啡杯 — 杯 + 碟子 + 蒸汽
+      ctx.fillStyle = '#f0e4d0';
+      ctx.fillRect(x+5, y+10, TILE-10, 6); // 杯子主体
+      ctx.fillStyle = '#6a4020';
+      ctx.fillRect(x+5, y+10, TILE-10, 2); // 咖啡面
+      ctx.fillStyle = '#d8c8a8';
+      ctx.fillRect(x+7, y+16, 2, 2); // 杯底
+      ctx.fillStyle = '#f0e4d0';
+      ctx.fillRect(x+4, y+17, TILE-8, 2); // 碟子
+      // 蒸汽
+      ctx.strokeStyle = '#e0d8c0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x+8, y+9); ctx.lineTo(x+8, y+6);
+      ctx.moveTo(x+10, y+9); ctx.lineTo(x+10, y+5);
+      ctx.moveTo(x+12, y+9); ctx.lineTo(x+12, y+7);
+      ctx.stroke();
+      break;
+    }
+    case T.WATER_COOLER: {
+      // 饮水机 — 下方方盒 + 上方水桶
+      ctx.fillStyle = '#e8e0d0';
+      ctx.fillRect(x+2, y+8, TILE-4, TILE-10); // 机身
+      ctx.fillStyle = '#c8c0b0';
+      ctx.fillRect(x+2, y+8, TILE-4, 2); // 机顶
+      // 水龙头
+      ctx.fillStyle = '#4a5a6a';
+      ctx.fillRect(x+6, y+12, 2, 4);
+      ctx.fillRect(x+TILE-8, y+12, 2, 4);
+      // 水桶
+      ctx.fillStyle = '#a8d0e8';
+      ctx.fillRect(x+5, y+1, TILE-10, 7);
+      ctx.fillStyle = '#80b8d8';
+      ctx.fillRect(x+5, y+1, TILE-10, 2);
+      break;
+    }
+    case T.FISH_TANK: {
+      // 鱼缸 — 长方形玻璃 + 蓝色水
+      ctx.fillStyle = '#4a8ab0';
+      ctx.fillRect(x+1, y+3, TILE-2, TILE-5); // 水
+      ctx.fillStyle = '#6aa8d0';
+      ctx.fillRect(x+1, y+3, TILE-2, 2); // 水面
+      // 玻璃边框
+      ctx.strokeStyle = '#808890';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x+1, y+3, TILE-2, TILE-5);
+      // 鱼（两条小色块）
+      ctx.fillStyle = '#ff8844';
+      ctx.fillRect(x+5, y+10, 2, 1);
+      ctx.fillRect(x+6, y+10, 1, 1);
+      ctx.fillStyle = '#4488ff';
+      ctx.fillRect(x+12, y+13, 2, 1);
+      ctx.fillRect(x+14, y+13, 1, 1);
+      // 底部石子
+      ctx.fillStyle = '#a0a090';
+      ctx.fillRect(x+2, y+TILE-3, TILE-4, 1);
+      break;
+    }
+    case T.FAX: {
+      ctx.fillStyle = '#c0c0b0';
+      ctx.fillRect(x+2, y+5, TILE-4, TILE-7);
+      ctx.fillStyle = '#8a8a78';
+      ctx.fillRect(x+2, y+5, TILE-4, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x+5, y+2, TILE-10, 4); // 出纸
+      break;
+    }
+    case T.FILE_PILE: {
+      ctx.fillStyle = '#d8c8a8';
+      ctx.fillRect(x+4, y+8, TILE-8, TILE-12);
+      ctx.fillStyle = '#c8b898';
+      ctx.fillRect(x+3, y+10, TILE-6, 3);
+      ctx.fillRect(x+5, y+13, TILE-10, 3);
+      break;
+    }
+    case T.COMPUTER: {
+      // 显示器 + 底座
+      ctx.fillStyle = '#2a2a3a';
+      ctx.fillRect(x+3, y+3, TILE-6, 8);
+      ctx.fillStyle = '#4a90c8';
+      ctx.fillRect(x+4, y+4, TILE-8, 6); // 屏幕
+      ctx.fillStyle = '#1a1a28';
+      ctx.fillRect(x+7, y+11, TILE-14, 2); // 底座
+      ctx.fillRect(x+5, y+13, TILE-10, 1);
+      break;
+    }
+    case T.PLANT: {
+      ctx.fillStyle = '#608030';
+      ctx.fillRect(x+5, y+6, TILE-10, TILE-10); // 叶子
+      ctx.fillStyle = '#406020';
+      ctx.fillRect(x+7, y+4, 2, 2);
+      ctx.fillRect(x+11, y+5, 2, 2);
+      ctx.fillRect(x+5, y+5, 2, 2);
+      ctx.fillStyle = '#a08050';
+      ctx.fillRect(x+6, y+TILE-5, TILE-12, 3); // 花盆
+      ctx.fillStyle = '#806030';
+      ctx.fillRect(x+6, y+TILE-5, TILE-12, 1);
+      break;
+    }
+    case T.SINK: {
+      ctx.fillStyle = '#c8d0d8';
+      ctx.fillRect(x+3, y+6, TILE-6, TILE-9);
+      ctx.fillStyle = '#4a7090';
+      ctx.fillRect(x+5, y+9, TILE-10, 4);
+      ctx.fillStyle = '#6a8a9a';
+      ctx.fillRect(x+TILE/2-1, y+4, 2, 4); // 水龙头
+      break;
+    }
+    case T.MICROWAVE: {
+      ctx.fillStyle = '#e0e0d0';
+      ctx.fillRect(x+2, y+4, TILE-4, TILE-7);
+      ctx.fillStyle = '#2a2a3a';
+      ctx.fillRect(x+4, y+7, 10, TILE-13);
+      ctx.fillStyle = '#a0a090';
+      ctx.fillRect(x+TILE-7, y+7, 2, TILE-13);
+      break;
+    }
+    case T.TOILET:
+    case T.URINAL:
+    case T.MIRROR:
+    case T.SIGN:
+    case T.CLOCK:
+    case T.WHITEBOARD: {
+      // 其他瓦片用简单色块 + 边框
+      ctx.fillStyle = '#555566';
+      ctx.fillRect(x+4, y+6, TILE-8, TILE-10);
+      ctx.strokeStyle = '#8888aa';
+      ctx.strokeRect(x+4, y+6, TILE-8, TILE-10);
+      break;
+    }
+    default: {
+      ctx.fillStyle = '#444';
+      ctx.fillRect(x+5, y+7, TILE-10, TILE-12);
+    }
+  }
+};
+
+GAME.drawTileMark = function(ctx, tx, ty, tile) {
+  const T = GAME.T;
+  const TILE = GAME.TILE;
+  
+  // 这些类型不画感叹号（只是视觉装饰）
+  const noMark = [T.CHAIR, T.DESK, T.TABLE, T.RUG, T.COUCH, T.STALL_WALL];
+  if (noMark.includes(tile)) return;
+
+  const cx = tx * TILE + TILE / 2;
+  const cy = ty * TILE + TILE / 2;
+
+  const pulse = (Math.sin(GAME.tick * 0.08) + 1) / 2;
+
+  // 彩色脉冲光环
+  let color = '#4af0a0';
+  switch(tile) {
+    case T.COMPUTER: color='#4af0a0'; break;
+    case T.PHONE: color='#4ac8f0'; break;
+    case T.PRINTER: color='#a080ff'; break;
+    case T.FRIDGE: color='#80c0f0'; break;
+    case T.WATER_COOLER: color='#4ac8f0'; break;
+    case T.COFFEE: color='#c89060'; break;
+    case T.FISH_TANK: color='#40a0d0'; break;
+    case T.SINK: color='#80c0f0'; break;
+    case T.FAX: color='#ff80c0'; break;
+    case T.FILE_PILE: color='#d8b080'; break;
+    case T.MICROWAVE: color='#f0c04a'; break;
+    case T.TOILET: case T.URINAL: case T.MIRROR: color='#ffffff'; break;
+    case T.WHITEBOARD: color='#ffffff'; break;
+    default: color='#ffd93d';
   }
 
-  // 脉冲光环
   ctx.save();
-  ctx.globalAlpha = 0.35 + pulse * 0.45;
+  ctx.globalAlpha = 0.3 + pulse * 0.4;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 5 + pulse * 3, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // 浮动 emoji
-  const floatY = cy - 12 + Math.sin(GAME.tick * 0.15) * 2;
+  // 浮动感叹号
+  const floatY = cy - 14 + Math.sin(GAME.tick * 0.12) * 2;
   ctx.save();
   ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-  ctx.strokeText(emoji, cx, floatY);
+  ctx.strokeStyle = '#000';
+  ctx.strokeText('!', cx, floatY);
   ctx.fillStyle = color;
-  ctx.fillText(emoji, cx, floatY);
+  ctx.fillText('!', cx, floatY);
   ctx.restore();
 };
 
